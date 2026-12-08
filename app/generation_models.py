@@ -230,6 +230,7 @@ class GenerationInput(StrictModel):
     jd: str = Field(default="", max_length=8000)
     allow_questions: bool = True
     send_materials: bool = False
+    audit: bool = False
     education: list[Education] = Field(default_factory=list, max_length=8)
     career_stage: Literal["unspecified", "entry", "experienced", "transition"] = "unspecified"
     has_career_gap: bool = False

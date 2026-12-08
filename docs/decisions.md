@@ -38,7 +38,7 @@
 | # | 日期 | 状态 | 一句话 |
 | --- | --- | --- | --- |
 | D-001 | 2026-12-08 | proposed | 透传缓存 token 并计算成本，让预算从"次数/时长"变成"钱" |
-| D-002 | 2026-12-08 | proposed | 对高风险句子做上下文隔离的逐条审计，补 bulk 审阅的放水 |
+| D-002 | 2026-12-08 | refuted | 对高风险句子做上下文隔离的逐条审计，补 bulk 审阅的放水 |
 | D-003 | 2026-12-08 | proposed | 削减整篇审阅的职责，只判岗位适配与易读性 |
 
 ## 未决问题
@@ -55,7 +55,7 @@
 ### Q-002 门禁规则是否去样例化
 
 - 事实：`app/gates.py` 843 行，`SKILL_NAMES` 含 `MySQL Binlog`、`OceanBase OMS`、`分库分表`，`GENERIC_BLOCK_TITLES` 含 8 种"工作 / 实习经历"空格变体，另有"校 ACM 集训队"等具体样例痕迹。对示例简历准，换一份材料大概率失准。
-- 待定选项：① 把技能词典、板块别名、奖项词外置为数据文件，正则逻辑参数化；② 保持现状，只在新增案例时追加；③ 用 D-002 的审计层吸收语义判断，让正则回归纯字面比对。
+- 待定选项：① 把技能词典、板块别名、奖项词外置为数据文件，正则逻辑参数化；② 保持现状，只在新增案例时追加；③ 用 D-002 的审计层吸收语义判断，让正则回归纯字面比对（D-002 已 refuted，整篇审阅本身已能拦住这些样例，故选项目前缺少依据）。
 - 决定前需要：至少 3 份来源不同的真实材料跑一遍，统计误报与漏报。
 
 ---
@@ -79,7 +79,7 @@
 
 ## D-002 对高风险句子做上下文隔离的逐条审计
 
-- 状态：proposed
+- 状态：refuted
 - 日期：2026-12-08
 - 触发：`app/workflow.py:review_stage` 在程序门禁通过后，用**一次**模型调用、一份包含全部证据与整篇正文的上下文，同时判"岗位适配 / 个人贡献 / 亮点证据 / 易读性"。这类单点同构判断容易因为整篇通顺而放宽"证据"维度，而"把组员工作写成自己的""把参与写成主导"恰好只能靠语义判断，正则判不了。
 - 决定：在程序门禁之后、整篇审阅之前，新增一层审计：只对按风险打分选出的至多 3 条句子，各自发一个只含"该句 + 它所引用的原文"的独立请求，输出结构化裁决。
@@ -91,8 +91,12 @@
   3. 预算：一次 `recheck` 的 `calls` 不超过 8，p95 延迟增加不超过 6 秒。
   4. 降级：mock 一个审计请求超时，任务仍能到达 `ready`，且 issues 中有一条"未完成核查"的 warning。
 - 依赖：无（建议先做 D-001，便于观察审计的真实增量成本）
-- 结果：（待填）
-- 代码：`app/audit.py`（新增）、`app/workflow.py:review_stage`、`app/budget.py:BudgetPolicy`、`app/generation_models.py:Issue`
+- 结果：refuted（2026-12-08，`deepseek-chat`）。两次真实运行：
+  1. 单句集 `evaluation/audit-cases.json`：程序门禁对 5 条越界均未 blocking；隔离审计 5/5 blocking，clean 新增 blocking 0、警告 0，7 次审计调用，p95 2593ms。同一批固定候选跑整篇审阅（`--baseline-review`）也 5/5 blocking，审计增量为 0。
+  2. 整篇草稿集 `evaluation/audit-cases-full.json`（5 条越界混在 5—7 条正常表述中）：程序门禁 5 条均未 blocking；隔离审计 5/5，clean blocking 0；整篇审阅同样 5/5，审计增量 0；13 次调用，p95 1375ms，0 失败。
+  报告：`evaluation/runs/audit-acceptance-d002-20261208-baseline/report.md` 与 `evaluation/runs/audit-full-d002-20261208/report.md`（本地，未提交）。
+  结论：现有整篇审阅已加载 `claim-audit.md` / `review-boundaries.md`，在这两组合成样例上能独立拦住全部越界；隔离审计没有带来增量拦截。审计层保留为 opt-in（`GenerationInput.audit=False` 默认关闭），不作为默认质量改进；若要验证其价值，需换更弱/更便宜的整篇审阅、更长更密集的草稿，或先按 D-003 削减审阅职责后重跑。
+- 代码：`app/audit.py`（新增）、`app/workflow.py:review_stage`、`app/budget.py:BudgetPolicy.can_audit`、`app/generation_models.py:GenerationInput.audit`、`tools/audit_acceptance.py`（新增）、`evaluation/audit-cases.json` 与 `evaluation/audit-cases-full.json`（新增）
 
 ## D-003 削减整篇审阅的职责
 
@@ -106,7 +110,7 @@
   1. 冲突统计：连续 20 次生成中，`audit blocking 且 review verdict == pass` 的记录数应为 0。
   2. 质量分布：削减前后各 20 次生成的 `QualityReview` 四维评分分布无显著偏移（记录均值与分布形状）。
   3. 回归：`tests/test_graph_workflow.py`、`tests/test_writing_gates.py` 全绿。
-- 依赖：D-002
+- 依赖：D-002（已 refuted；削减整篇审阅职责的前提不成立，需先证明目标场景下整篇审阅确实漏报，再另立假设）
 - 结果：（待填）
 - 代码：`app/workflow.py:review_stage`、`app/skill.py:validate_quality`、`app/writing_quality.py:editorial_quality`
 

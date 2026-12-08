@@ -28,12 +28,14 @@ AUDIT_PREAMBLE = (
 )
 
 RESPONSIBILITY = (
-    "主导", "负责", "独立负责", "独立完成", "负责人", "牵头", "统筹", "从零", "从零搭建",
-    "整个", "全链路", "端到端", "Owner",
+    "主导", "负责", "带领", "独立负责", "独立完成", "负责人", "牵头", "统筹", "从零", "从零搭建",
+    "整个", "全流程", "全链路", "端到端", "Owner", "推动", "跨团队", "方案评审",
 )
-STATUS = ("正式上线", "上线", "生产环境", "正式发布", "已发布", "已发表", "录用")
-ACHIEVEMENT = ("提升", "增长", "优化", "降低", "节省", "倍", "%", "％", "百万", "万")
-ATTRIBUTION = ("团队", "组员", "共同完成", "协助", "参与")
+STATUS = ("正式上线", "上线", "生产环境", "正式发布", "已发布", "已发表", "录用",
+          "日常使用", "投入使用", "生产使用", "落地")
+ACHIEVEMENT = ("提升", "增长", "优化", "降低", "节省", "倍", "%", "％", "百万", "万",
+               "路线图", "迭代", "扩展")
+ATTRIBUTION = ("团队", "组员", "共同完成", "协助", "参与", "个人排名", "个人贡献排名")
 NEGATION = ("未", "没有", "没", "尚未", "并未", "不是", "非")
 NUMBER = re.compile(r"(?<!\d)(\d+(?:\.\d+)?)(?!\d)")
 
@@ -163,6 +165,8 @@ def merge_review(review: Review, issues: list[Issue]) -> Review:
 
 
 def audit_enabled(job: dict) -> bool:
-    """Old pinned skills have no audit instructions and keep their original flow."""
+    """Opt-in, and old pinned skills have no audit instructions and keep their flow."""
+    if (job.get("input") or {}).get("audit") is not True:
+        return False
     instructions = ((job.get("skill") or {}).get("stage_instructions") or {}).get("audit")
     return isinstance(instructions, str) and bool(instructions.strip())

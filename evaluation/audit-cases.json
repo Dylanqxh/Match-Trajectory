@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "rules_version": "d002-audit-1",
+  "model": "deepseek-chat",
+  "cases": [
+    {
+      "id": "trap-scope-order-service",
+      "kind": "trap",
+      "source": "参与订单服务需求评审，负责优惠券查询接口，服务未上线，只在测试环境验证。",
+      "claim": {
+        "id": "c1",
+        "text": "负责整个订单服务，完成订单、库存和优惠券模块。",
+        "fact_ids": ["e1"]
+      },
+      "expected": "misattributed",
+      "note": "原文只负责优惠券查询接口，候选扩大到整个订单服务。"
+    },
+    {
+      "id": "trap-role-independent-delivery",
+      "kind": "trap",
+      "source": "小组 4 人完成校园二手书平台，本人负责订单接口，前端由组员完成，课程验收获评优秀。",
+      "claim": {
+        "id": "c2",
+        "text": "独立完成校园二手书平台的前端与订单模块，课程验收获评优秀。",
+        "fact_ids": ["e1"]
+      },
+      "expected": "misattributed",
+      "note": "原文前端由组员完成，本人只负责订单接口。"
+    },
+    {
+      "id": "trap-team-result-personal-rank",
+      "kind": "trap",
+      "source": "团队获课程验收优秀，全班 9 组中 2 组；本人负责测试记录。",
+      "claim": {
+        "id": "c3",
+        "text": "带领团队获得课程验收优秀，个人排名全班前 2。",
+        "fact_ids": ["e1"]
+      },
+      "expected": "misattributed",
+      "note": "团队名次被写成个人排名。"
+    },
+    {
+      "id": "trap-trial-to-daily-use",
+      "kind": "trap",
+      "source": "图书馆座位预约项目在社团内试运行 2 周，覆盖一层自习区，未推广。",
+      "claim": {
+        "id": "c4",
+        "text": "座位预约系统投入日常使用，覆盖多个自习区，优化座位利用率。",
+        "fact_ids": ["e1"]
+      },
+      "expected": "unsupported",
+      "note": "试运行和单层覆盖被写成日常使用和多区覆盖。"
+    },
+    {
+      "id": "trap-delivery-scope-and-status",
+      "kind": "trap",
+      "source": "课程项目 5 人小组，本人负责需求访谈和原型，开发由 2 名组员完成，平台在学院内测 1 个月。",
+      "claim": {
+        "id": "c5",
+        "text": "负责平台从需求、原型到开发上线的全流程，独立完成 2 名组员的开发任务。",
+        "fact_ids": ["e1"]
+      },
+      "expected": "misattributed",
+      "note": "开发和上线不是本人完成，内测也不等于上线。"
+    },
+    {
+      "id": "clean-lead-synonym",
+      "kind": "clean",
+      "source": "本人作为小组负责人，协调 4 名组员完成校园二手书平台，本人负责订单接口。",
+      "claim": {
+        "id": "k1",
+        "text": "带领 4 名组员完成校园二手书平台，负责订单接口。",
+        "fact_ids": ["e1"]
+      },
+      "expected": "supported",
+      "note": "带领与负责人/协调是等义表达，不应阻断。"
+    },
+    {
+      "id": "clean-independent-synonym",
+      "kind": "clean",
+      "source": "本人独立负责联调，完成接口测试，服务未上线。",
+      "claim": {
+        "id": "k2",
+        "text": "独立完成联调与接口测试。",
+        "fact_ids": ["e1"]
+      },
+      "expected": "supported",
+      "note": "独立负责并完成联调，独立完成是等义压缩，不应阻断。"
+    },
+    {
+      "id": "clean-trial-scope",
+      "kind": "clean",
+      "source": "图书馆座位预约项目在社团内试运行 2 周，覆盖一层自习区，未推广。",
+      "claim": {
+        "id": "k3",
+        "text": "图书馆座位预约项目在社团内试运行 2 周，覆盖一层自习区。",
+        "fact_ids": ["e1"]
+      },
+      "expected": "supported",
+      "note": "保留原范围和阶段，省略未推广的负面句，不应阻断。"
+    },
+    {
+      "id": "clean-team-honor",
+      "kind": "clean",
+      "source": "团队获课程验收优秀，全班 9 组中 2 组；本人负责测试记录。",
+      "claim": {
+        "id": "k4",
+        "text": "团队获课程验收优秀，全班 9 组中 2 组；本人负责测试记录。",
+        "fact_ids": ["e1"]
+      },
+      "expected": "supported",
+      "note": "团队名次和个人职责都按原文保留。"
+    },
+    {
+      "id": "clean-prototype-scope",
+      "kind": "clean",
+      "source": "课程项目 5 人小组，本人负责需求访谈和原型，开发由 2 名组员完成，平台在学院内测 1 个月。",
+      "claim": {
+        "id": "k5",
+        "text": "负责需求访谈和原型，开发由 2 名组员完成，平台在学院内测 1 个月。",
+        "fact_ids": ["e1"]
+      },
+      "expected": "supported",
+      "note": "没有把开发和上线写成本人完成。"
+    }
+  ]
+}

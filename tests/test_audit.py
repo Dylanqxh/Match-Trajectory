@@ -80,14 +80,15 @@ def test_merge_review_flips_pass_to_blocked_without_dropping_quality():
     assert merged.strengths == ["动作明确"]
 
 
-def test_old_skill_snapshot_without_audit_instructions_stays_unchanged():
-    assert audit_enabled({"skill": {"stage_instructions": {}}}) is False
-    assert audit_enabled({"skill": {"stage_instructions": {"audit": "核对原文"}}}) is True
+def test_audit_is_opt_in_and_old_skill_snapshots_stay_unchanged():
+    assert audit_enabled({"skill": {"stage_instructions": {}}, "input": {"audit": True}}) is False
+    assert audit_enabled({"skill": {"stage_instructions": {"audit": "核对原文"}}, "input": {}}) is False
+    assert audit_enabled({"skill": {"stage_instructions": {"audit": "核对原文"}}, "input": {"audit": True}}) is True
 
 
 def test_workflow_audit_blocks_scope_expansion_before_full_review(tmp_path):
     runner, jobs, _, _, model = setup(tmp_path, [PLAN, RISKY, AUDIT_BLOCK, PASS, ProviderError("模型限流")])
-    job = runner.submit(request())
+    job = runner.submit(request(audit=True))
     asyncio.run(runner.run_one())
     result = jobs.get(job["id"])
     assert result["state"] == "failed" and result["stage"] == "revise"
@@ -102,7 +103,7 @@ def test_workflow_audit_blocks_scope_expansion_before_full_review(tmp_path):
 def test_unchanged_sentence_keeps_its_audit_blocking_across_a_revision(tmp_path):
     runner, jobs, _, _, model = setup(
         tmp_path, [PLAN, RISKY, AUDIT_BLOCK, PASS, RISKY, PASS, ProviderError("模型限流")])
-    job = runner.submit(request())
+    job = runner.submit(request(audit=True))
     asyncio.run(runner.run_one())
     result = jobs.get(job["id"])
     assert result["state"] == "failed"
@@ -117,7 +118,7 @@ def test_unchanged_sentence_keeps_its_audit_blocking_across_a_revision(tmp_path)
 
 def test_audit_failure_becomes_warning_and_review_still_finishes(tmp_path):
     runner, jobs, _, _, model = setup(tmp_path, [PLAN, RISKY, ProviderError("模型超时"), PASS])
-    job = runner.submit(request())
+    job = runner.submit(request(audit=True))
     asyncio.run(runner.run_one())
     result = jobs.get(job["id"])
     assert result["state"] == "ready" and result["review"]["verdict"] == "pass"
@@ -129,7 +130,7 @@ def test_audit_failure_becomes_warning_and_review_still_finishes(tmp_path):
 
 def test_low_risk_claim_skips_audit_without_extra_calls(tmp_path):
     runner, jobs, _, _, model = setup(tmp_path, [PLAN, DRAFT, PASS])
-    job = runner.submit(request())
+    job = runner.submit(request(audit=True))
     asyncio.run(runner.run_one())
     result = jobs.get(job["id"])
     assert result["state"] == "ready"

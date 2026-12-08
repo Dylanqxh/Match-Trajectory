@@ -49,6 +49,19 @@ def test_open_period_is_filled_only_when_the_cited_source_says_until_now():
     assert repair_open_periods(closed, [{"id": "e1", "text": "项目 2024.01 - 2024.06"}])["sections"][0]["end_date"] == ""
 
 
+def test_short_continuation_merges_but_a_distinct_short_item_stays():
+    first = "负责订单查询接口的开发与联调，使用 Java 和 MySQL 完成查询、取消和库存校验，并在测试环境完成验证。"
+    payload = {"summary": None, "sections": [{"id": "work", "title": "工作 / 实习经历", "kind": "work", "items": [
+        {"id": "w1", "text": first, "fact_ids": ["e1"]},
+        {"id": "w2", "text": "在 FDB-v3 评估整体决策质量与预执行效果。", "fact_ids": ["e1"]},
+        {"id": "w3", "text": "编写测试记录。", "fact_ids": ["e1"]},
+    ]}]}
+    polished = polish_draft(payload, {"input": {"source_text": first + "在 FDB-v3 评估整体决策质量与预执行效果。编写测试记录。", "jd": ""}})
+    items = polished["sections"][0]["items"]
+    assert [item["id"] for item in items] == ["w1", "w3"]
+    assert "在 FDB-v3 评估" in items[0]["text"]
+
+
 def test_overlong_work_bullet_is_split_at_the_first_semicolon_with_citations():
     first = ("负责订单查询接口的开发与联调，使用 Java 和 MySQL 完成查询、取消、库存校验与异常分支处理，"
              "并在测试环境完成接口验证和问题记录，保留测试数据与对照结果。")

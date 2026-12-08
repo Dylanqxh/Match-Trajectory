@@ -563,6 +563,69 @@ def _citation_line(text: str) -> bool:
     return bool(re.search(r"论文|arXiv|IEEE|技术报告|期刊|会议", text or ""))
 
 
+_ACTION_VERB = re.compile(
+    r"基于|设计|构建|编写|完成|负责|通过|开展|实现|优化|训练|使用|参与|推动|搭建|开发|评估|验证|"
+    r"整理|标注|筛选|扩写|回译|合成|部署|接入|分析|定位|提出|组织|协调|建立|构造|扩充|清洗|对齐|调参|复现|修复"
+)
+_METRIC = re.compile(r"\d+(?:\.\d+)?\s*(?:%|pp|个百分点|类|项|条|个|k|K|倍|人)|\d+\s*/\s*\d+|Top[- ]?\d+")
+
+
+_RESULT_START = re.compile(
+    r"^(?:独立评测集|团队在|FDB|修复线上|训练数据规模|Bad Case|总体|CER|WER|准确率|覆盖|Top|在\s*Benchmark)")
+
+
+def _is_result_only(text: str) -> bool:
+    return bool(_METRIC.search(text or "")) and not _ACTION_VERB.search(text or "")
+
+
+def _merge_items(first: dict, second: dict) -> dict | None:
+    text = (first.get("text") or "").rstrip("。；;") + "；" + (second.get("text") or "")
+    if len(text) > 110:
+        return None
+    if not text.endswith("。"):
+        text += "。"
+    merged = {**first, "text": text,
+              "fact_ids": list(dict.fromkeys([*(first.get("fact_ids") or []), *(second.get("fact_ids") or [])])),
+              "highlights": [phrase for phrase in dict.fromkeys(
+                  [*(first.get("highlights") or []), *(second.get("highlights") or [])]) if phrase in text][:2]}
+    return merged
+
+
+def _merge_result_with_next(items: list[dict]) -> list[dict]:
+    """Put a numeric result next to the action that produced it instead of a standalone metric line."""
+    merged, index = [], 0
+    while index < len(items):
+        item = items[index]
+        if (index + 1 < len(items) and _is_result_only(item.get("text") or "")
+                and _RESULT_START.search(item.get("text") or "")
+                and _ACTION_VERB.search(items[index + 1].get("text") or "")):
+            combined = _merge_items(item, items[index + 1])
+            if combined:
+                merged.append(combined)
+                index += 2
+                continue
+        merged.append(item)
+        index += 1
+    return merged
+
+
+_CONTINUATION = re.compile(r"^(?:在|并|同时|以及|其中|且|通过|开展)")
+
+
+def _merge_short_items(items: list[dict]) -> list[dict]:
+    """Fold a tiny continuation fragment into the previous bullet when it still fits."""
+    merged = []
+    for item in items:
+        text = item.get("text") or ""
+        if merged and len(text) < 45 and _CONTINUATION.match(text):
+            combined = _merge_items(merged[-1], item)
+            if combined:
+                merged[-1] = combined
+                continue
+        merged.append(item)
+    return merged
+
+
 def _split_long_item(item: dict, section_kind: str) -> list[dict]:
     """Split one overlong work/project bullet at its first semicolon, keeping citations."""
     text = item.get("text") or ""
@@ -621,8 +684,13 @@ def polish_draft(payload: dict, job: dict) -> dict:
             items.extend(_split_long_item(updated, section.get("kind") or ""))
         if not items:
             continue
+        if section.get("kind") in ("work", "project"):
+            items = _merge_short_items(_merge_result_with_next(items))
         updated_section = dict(section)
         updated_section["items"] = items
+        if (updated_section.get("kind") == "campus"
+                and (updated_section.get("title") or "") in {"荣誉", "校园与荣誉", "在校经历与技能", "在校经历"}):
+            updated_section["title"] = "校园与荣誉"
         _restore_honor_heading(updated_section, source)
         _merge_single_research_output(updated_section)
         _ensure_presentation_highlights(updated_section)

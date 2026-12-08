@@ -366,6 +366,8 @@ def repair_period_citations(payload: dict, evidence: list) -> dict:
 
 def validate_quality(draft: Draft) -> list[Issue]:
     """Editorial warnings; never use length alone as evidence of false facts."""
+    from app.gates import _is_result_only
+
     issues = []
 
     def warn(item_id, message, action="revise", severity="suggestion"):
@@ -379,7 +381,8 @@ def validate_quality(draft: Draft) -> list[Issue]:
             if not section.start_date and not section.end_date:
                 warn(section.id, "这段经历缺少时间；请在编辑器补充已知日期，未知时留空，不得推测。", "need_input")
             if len(section.items) > 4:
-                warn(section.id, "单段经历条目偏多，请合并重复内容，优先保留2—4项核心贡献。")
+                warn(section.id, "单段经历条目偏多，请合并重复内容，优先保留2—4项核心贡献。",
+                     severity="warning")
         seen = set()
         for item in section.items:
             if len(item.text) > 110 and not re.search(r"论文|arXiv|IEEE|技术报告|期刊|会议", item.text):
@@ -387,6 +390,9 @@ def validate_quality(draft: Draft) -> list[Issue]:
                      severity="warning")
             if section.kind == "skills" and len(item.text) > 60:
                 warn(item.id, "技能分组偏长，请压成一行工具清单，不要复述工作条目里的完整方法链。",
+                     severity="warning")
+            if section.kind in ("work", "project") and _is_result_only(item.text) and len(item.text) <= 90:
+                warn(item.id, "结果条目只有数字，缺少本人动作或方法；请与相邻动作条目合并，或补一句方法。",
                      severity="warning")
             normalized = re.sub(r"\s|[，。；、]", "", item.text)
             if normalized in seen:

@@ -21,9 +21,16 @@ KIND_LABELS = {
 _AWARD = re.compile(r"优秀|铜奖|银奖|金奖|一等奖|二等奖|三等奖|奖学金|获评")
 _NUMERIC = re.compile(r"\d+(?:[.,]\d+)?")
 _METRIC_HIGHLIGHTS = (
-    re.compile(r"[\u4e00-\u9fffA-Za-z]{2,12}(?:达到|提升至|提高至|降低至|减少至|缩短至)\s*\d+(?:\.\d+)?%"),
+    re.compile(r"[一-鿿A-Za-z]{2,12}(?:达到|提升至|提高至|降低至|减少至|缩短至)\s*\d+(?:\.\d+)?%"),
     re.compile(r"\d+(?:\.\d+)?\s*\+?\s*(?:类数据源|类实时链路|张表|个?任务|份(?:知识库)?文档|条(?:用例|规则)|人)"),
     re.compile(r"\d+(?:\.\d+)?\s*(?:秒|分钟|小时|天/周|天|周)(?:以内|以下)?"),
+    re.compile(r"[一-鿿A-Za-z][一-鿿A-Za-z0-9 /-]{1,16}?(?:下降|降低|提升|提高|增长|减少|缩短|改善|上升)\s*\d+(?:\.\d+)?\s*(?:%|pp|个百分点)"),
+    re.compile(r"(?<![A-Za-z])(?:总体|平均|最终|核心|睡眠分期|参数|分支选择|工具选择|预执行|召回|检索|排序|分类|检测|生成|训练数据规模|测试集)?\s*(?:准确率|召回率|覆盖率|命中率|F1|AUC|CER|WER|NDCG|得分|耗时|延迟|规模|数量|用户数|转化率)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:%|pp|个百分点)?"),
+    re.compile(r"[一-鿿A-Za-z][一-鿿A-Za-z0-9 /-]{1,16}?\s*\d+(?:\.\d+)?%\s*(?:→|->|至|到)\s*\d+(?:\.\d+)?%"),
+    re.compile(r"(?:分别)?(?:提升|下降|提高|降低|增长|减少)\s*\d+(?:\.\d+)?\s*(?:pp|%)(?:[、,，]\s*\d+(?:\.\d+)?\s*(?:pp|%))+"),
+    re.compile(r"(?:团队\s*)?Top[- ]?\d+[（(]?\s*\d+\s*/\s*\d+[）)]?"),
+    re.compile(r"\d+\+?\s*(?:类|项|条|个)(?:任务|数据|指令|样本|问题)?"),
+    re.compile(r"\d+(?:\.\d+)?k\s*(?:条|项|个)"),
 )
 
 
@@ -58,7 +65,7 @@ def education_text(row):
 
 def section_text(row):
     """Heading line under a block. The block name itself is not repeated."""
-    labels = set(BLOCK_LABELS.values()) | {"教育经历", "工作／实习经历", "工作/实习经历"}
+    labels = set(BLOCK_LABELS.values()) | {"教育经历", "工作／实习经历", "工作/实习经历", "荣誉", "在校经历与技能", "在校经历"}
     parts = []
     for value in (_field(row, "title"), _field(row, "organization"), _field(row, "role")):
         shown = (value or "").strip()
@@ -245,6 +252,8 @@ def arrange_draft_sections(sections: list[dict], jd: str = "") -> list[dict]:
     for row in sections:
         item = dict(row)
         item["kind"] = normalize_kind(item.get("kind") or "other", item.get("title") or "")
+        if item["kind"] == "campus" and item.get("title") in {"荣誉", "校园与荣誉", "在校经历与技能", "在校经历"}:
+            item["title"] = "校园与荣誉"
         normalized.append(item)
     grouped = {kind: [] for kind in (*CANONICAL_KINDS, "rest")}
     for row in normalized:
@@ -305,16 +314,31 @@ def arrange_sections(sections, jd: str = ""):
     return [by_id[row["id"]] for row in arrange_draft_sections(payloads, jd)]
 
 
+def _overlaps(value: str, existing: list[str]) -> bool:
+    return any(value in row or row in value or any(value[start:start + 4] in row for start in range(max(0, len(value) - 3)))
+               for row in existing)
+
+
 def presentation_highlights(text: str, explicit: list[str] | None = None) -> list[str]:
     """Return at most two literal scan anchors without changing the source text."""
     highlights = [value for value in dict.fromkeys(explicit or []) if value and value in text]
     heading = re.match(r"^([^：:\n]{2,20})[：:]", text)
-    metrics = [match.group(0).strip() for pattern in _METRIC_HIGHLIGHTS for match in pattern.finditer(text)]
+    raw = [(match.start(), match.group(0).strip()) for pattern in _METRIC_HIGHLIGHTS for match in pattern.finditer(text)]
+    selected = []
+    for start, value in sorted(set(raw), key=lambda row: len(row[1]), reverse=True):
+        if any(start < other_start + len(other) and other_start < start + len(value)
+               for other_start, other in selected):
+            continue
+        selected.append((start, value))
+    def priority(value):
+        return 0 if re.search(r"Top|第\s*\d+\s*名|准确率|召回率|覆盖率|命中率|F1|AUC|CER|WER|NDCG|%|pp", value) else 1
+
+    metrics = [value for _, value in sorted(selected, key=lambda row: (priority(row[1]), row[0]))]
     candidates = ([heading.group(1).strip()] if heading and not highlights else []) + metrics
     if highlights:
         candidates.extend([heading.group(1).strip()] if heading else [])
     for value in candidates:
-        if value in highlights or len(value) > 30:
+        if value in highlights or len(value) > 30 or _overlaps(value, highlights):
             continue
         proposed = [*highlights, value]
         covered = sum(len(phrase) * text.count(phrase) for phrase in proposed)

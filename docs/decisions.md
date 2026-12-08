@@ -43,6 +43,7 @@
 | D-004 | 2026-12-08 | confirmed | 正式导出拦截未处理强阻断，草稿放行 |
 | D-005 | 2026-12-08 | confirmed | 审阅问题分强阻断/提示/建议三级，建议不再自动触发修正 |
 | D-006 | 2026-12-08 | confirmed | 教育标签、排序选择、至今、长条目与标题引用在成稿链路中修复 |
+| D-007 | 2026-12-08 | confirmed | 条目改为 60—100 字并合并纯结果/续句，关键指标优先加粗 |
 
 ## 未决问题
 
@@ -165,11 +166,33 @@
 - 假设：重新生成后，教育专业与标签正确，项目顺序符合用户选择，明确“至今”的经历保留，长条目变短，标题数字不再误阻断；不新增无依据事实。
 - 代价与风险：tags 改变内容哈希，但空 tags 被排除，旧版本哈希不变；拆分可能改变条目数量和 ID；标题引用修复只补同 section 已引用的标题证据，不跨项目补证据。Skill 规则仍需模型遵守，host 只能修复可确定的部分。
 - 怎么验证：
-  1. `tests/test_intake.py::test_school_tags_do_not_replace_the_major`；`tests/test_editorial_layout.py` 的 5 个测试覆盖 tags、排序、至今、拆分、focus 排序。
+  1. `tests/test_intake.py::test_school_tags_do_not_replace_the_major`；`tests/test_editorial_layout.py` 的 6 个测试覆盖 tags、排序、至今、拆分、续句合并、focus 排序。
   2. `tests/test_workflow.py::test_long_draft_triggers_a_bounded_revision`；后端 424 passed（2 个 PDF 测试因沙箱 Playwright `EPERM` 失败），前端 54 passed、typecheck/build/ruff 通过。
   3. 真实 DeepSeek 重跑同一份上传材料：模型输出已按业务线拆成两个 work section；用当前 host 代码重放同一 draft 后，教育专业/标签正确，用户选择的项目在前，项目保留“至今”，Soccer 标题引用补齐，`validate_draft` 无 blocking。材料与输出只留在本地 `.tmp-test/realgen/`，未提交。
 - 依赖：D-005
 - 代码：`app/models.py:Education`、`app/intake.py:_education_from_line`、`app/resume_layout.py:education_text/apply_editorial_order/order_work_by_focus`、`app/skill.py:repair_heading_citations/repair_open_periods/validate_quality`、`app/gates.py:polish_draft/_split_long_item`、`app/phases.py:prepare_draft`、`skills/resume-writing/SKILL.md`、`references/editorial.md`、`references/roles/algorithm.md`
+
+## D-007 重设条目密度与重点标记
+
+- 状态：confirmed
+- 日期：2026-12-08
+- 触发：D-006 后模型把一条经历拆成很多条 30—60 字的短句，页面出现大量横向留白；纯结果条与动作条分开，重点指标没有加粗，读者看不出每条贡献。
+- 决定：
+  1. Skill 改为每段核心经历 2—3 条、每条 60—100 字（硬上限 110）；结果和方法放在同一条，结果在前半句，不把纯结果单独成条；只在超过 110 字且含两个独立贡献时拆。
+  2. `polish_draft` 在生成后把“纯结果 + 下一条动作”合并（仅当结果以独立评测集/团队/FDB/准确率等开头、且合并后 ≤110 字），把以“在/并/同时/以及/通过/开展”开头的短续句并入上一条；不合并普通短条目，避免改写 supervisor 未选中的独立条目。
+  3. `presentation_highlights` 扩展指标识别（下降/提升/准确率/覆盖率/pp/CER/Top-3/3/20/14 项/7k 条等），按“准确率/Top/百分比优先、文本顺序次之”选最多 2 处，并去掉重叠片段；渲染和 DOCX 继续保持粗体。
+  4. 校园块的标题统一为「校园与荣誉」，避免块标题与子标题重复。
+  5. `validate_quality` 把“单段超过 4 条”“纯结果条”“技能行超过 60 字”变为 warning，触发一次有界修订。
+- 假设：重新生成或重放后，每条能看出本人动作/结果，页面单页更满，关键指标有粗体；不新增事实；supervisor 未选中的独立短条目不会被合并改写。
+- 代价与风险：合并会改变 item id，只对“纯结果 + 动作”和明确的续句做；不会合并普通独立短条目。Highlight 仍受最多 2 处和覆盖率上限约束，不能保证每个数字都加粗。
+- 怎么验证：
+  1. `tests/test_editorial_layout.py::test_short_continuation_merges_but_a_distinct_short_item_stays`、`tests/test_writing_gates.py::test_small_headings_and_quantitative_results_receive_literal_emphasis`。
+  2. `tests/test_supervisor.py::test_supervisor_revision_cannot_rewrite_an_unselected_item` 与 `tests/test_workflow.py::test_removed_problem_item_can_be_manually_resolved_without_model` 仍通过，确认未选/独立短条目没有被合并。
+  3. 真实材料重放后导出 PDF：单页、教育标签/顺序正确、关键指标加粗、页面底部留白明显减少。本地 `.tmp-test/final.pdf`，未提交。
+  4. 回归：后端 424 passed（2 个 PDF 测试因沙箱 Playwright `EPERM` 失败），前端 54 passed、typecheck/build/ruff 通过。
+- 依赖：D-006
+- 结果：confirmed（工程验证，2026-12-08）。真实用户对“加粗密度/页面饱满度”的最终观感仍待确认；如果仍觉得空，下一步应提高基础字号或减少块间距，而不是继续拆/合并条目。
+- 代码：`skills/resume-writing/SKILL.md`、`references/editorial.md`、`app/gates.py:polish_draft/_merge_result_with_next/_merge_short_items`、`app/resume_layout.py:presentation_highlights`、`app/skill.py:validate_quality`
 
 ---
 

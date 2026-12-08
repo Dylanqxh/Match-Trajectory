@@ -318,7 +318,7 @@ def validate_quality(draft: Draft) -> list[Issue]:
     issues = []
 
     def warn(item_id, message, action="revise"):
-        issues.append(Issue(item_id=item_id, severity="warning", code="quality", message=message, repair_action=action))
+        issues.append(Issue(item_id=item_id, severity="suggestion", code="quality", message=message, repair_action=action))
 
     if draft.summary and len(draft.summary.text) > 100:
         warn("__summary", "简介偏长，请压缩为1—2句，仅保留目标相关的背景与证据，删除求职意愿和自我评价。")

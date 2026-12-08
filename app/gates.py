@@ -782,6 +782,10 @@ def _warn(issues, item_id, message):
     issues.append(_issue(item_id, "warning", "quality", message, "revise"))
 
 
+def _suggest(issues, item_id, message):
+    issues.append(_issue(item_id, "suggestion", "quality", message, "revise"))
+
+
 def gate_warnings(job: dict, draft) -> list[Issue]:
     """Writing gates that send the draft back once. They do not block export by themselves."""
     source = (job.get("input") or {}).get("source_text") or ""
@@ -823,21 +827,21 @@ def gate_warnings(job: dict, draft) -> list[Issue]:
         if section.kind == "campus":
             continue
         if AWARD_WORD.search(section_blob(section)):
-            _warn(issues, section.id, "竞赛、奖项和集训队写入「校园与荣誉」，不要单独成块，也不要放进项目或技能。")
+            _suggest(issues, section.id, "竞赛、奖项和集训队写入「校园与荣誉」，不要单独成块，也不要放进项目或技能。")
             break
     if draft.summary and AWARD_WORD.search(draft.summary.text):
-        _warn(issues, "__summary", "竞赛和奖项不要写进简介，放到「校园与荣誉」。")
+        _suggest(issues, "__summary", "竞赛和奖项不要写进简介，放到「校园与荣誉」。")
     for phrase in NEGATIVE_PHRASES:
         if phrase in blob and phrase in source:
             _warn(issues, "document", "对求职不利或无关的句子（下线、未推广、他人完成、试运行后停止）默认省略，不要照搬。不能改成更强的状态。")
             break
     if stage == "entry" and draft.summary:
-        _warn(issues, "__summary", "校招默认不写个人总结。请删除简介，避免把技能和项目再复述一遍。")
+        _suggest(issues, "__summary", "校招默认不写个人总结。请删除简介，避免把技能和项目再复述一遍。")
     elif draft.summary:
         skills = "\n".join(section_blob(section) for section in draft.sections if section.kind == "skills")
         named = [tech for tech in TECHNOLOGIES if re.search(r"(?<![A-Za-z])" + re.escape(tech) + r"(?![A-Za-z])", draft.summary.text, re.IGNORECASE)]
         if len(named) >= 3 and skills and all(tech.lower() in skills.lower() for tech in named) and not re.search(r"实现|负责|完成|编写|交付", draft.summary.text):
-            _warn(issues, "__summary", "简介不要复述技能清单。有多年经验时只保留一句有依据的方向说明。")
+            _suggest(issues, "__summary", "简介不要复述技能清单。有多年经验时只保留一句有依据的方向说明。")
     if stage == "entry" and sum(len(part) for part in (blob,)) > _PAGE_CHARS:
-        issues.append(_issue("document", "warning", "quality", "校招简历尽量一页。请压缩重复背景，保留动作、方法和原文结果。"))
+        issues.append(_issue("document", "suggestion", "quality", "校招简历尽量一页。请压缩重复背景，保留动作、方法和原文结果。"))
     return issues

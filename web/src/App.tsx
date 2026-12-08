@@ -362,6 +362,11 @@ export default function App() {
     await action(async () => {
       const row = await save();
       setRecord(row);
+      const blocking = row.ai ? row.ai.issues.filter(unresolvedBlocking).length : 0;
+      if (!draft && blocking > 0) {
+        setError(`还有 ${blocking} 处未处理的强阻断，正式导出已被拦截。请先修改或逐项标记“这是真实的”；也可以先下载草稿。`);
+        return;
+      }
       const response = await request(`/api/resumes/${row.id}/exports`, {
         method: "POST", body: JSON.stringify({ format, expected_revision: row.revision, draft }),
       });
@@ -375,6 +380,7 @@ export default function App() {
   const selectedJob = jobId ? jobs.find(row => row.id === jobId) : undefined;
   const workspaceView = resolveWorkspaceView(Boolean(record), selectedJob, jobId);
   const agentTarget = activeAgentTarget(selectedJob, record, list, dirty);
+  const blockingCount = record?.ai ? record.ai.issues.filter(unresolvedBlocking).length : 0;
   const documentReviewStatus = !record?.ai ? undefined
     : dirty ? "内容已修改，需要重新审阅"
       : record.ai.manual_takeover ? "用户已逐项核对，保留 AI 原报告"
@@ -511,7 +517,9 @@ export default function App() {
               <button className="primary" disabled={interactionLocked} onClick={() => void download("pdf")}>下载 PDF</button>
               <button className="secondary" disabled={interactionLocked} onClick={() => void download("docx")}>下载 Word</button>
             </div>
-            <p className="fine preview-export-note">导出前会先保存左侧修改。审阅提示不会阻止下载。</p>
+            <p className="fine preview-export-note">导出前会先保存左侧修改。强阻断会阻止正式导出；提示和建议不会。</p>
+            {blockingCount > 0 && <button className="text-button" disabled={interactionLocked}
+              onClick={() => void download("docx", true)}>还有 {blockingCount} 处强阻断，下载 Word 草稿</button>}
           </div>
         </section></div>
       </> : null}

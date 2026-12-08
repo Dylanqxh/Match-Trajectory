@@ -1,3 +1,4 @@
+import json
 from io import BytesIO
 
 import pytest
@@ -60,7 +61,7 @@ def test_current_version_exports_directly_without_confirmation(tmp_path):
         assert "本人完成预约查询" in text
 
 
-def test_ai_review_state_is_advisory_and_does_not_block_export(tmp_path):
+def test_unresolved_blocking_blocks_formal_export_but_allows_draft(tmp_path):
     from app.models import AIInfo, Item, ResumeContent, Section, resume_hash
 
     with new_client(tmp_path) as client:
@@ -71,10 +72,40 @@ def test_ai_review_state_is_advisory_and_does_not_block_export(tmp_path):
                       skill_version="test", issues=[{"item_id": "case", "severity": "blocking", "code": "review", "message": "请核对"}])
         row = client.app.state.store.create(content, "ai", "编写接口测试用例并记录缺陷。", ai=info)
 
-        result = client.post(f"/api/resumes/{row.id}/exports", json={"format": "docx", "expected_revision": 1})
+        formal = client.post(f"/api/resumes/{row.id}/exports", json={"format": "docx", "expected_revision": 1})
+        assert formal.status_code == 422
+        assert "强阻断" in formal.json()["detail"]
 
+        draft = client.post(f"/api/resumes/{row.id}/exports",
+                            json={"format": "docx", "expected_revision": 1, "draft": True})
+        assert draft.status_code == 200
+        text = "\n".join(p.text for p in Document(BytesIO(draft.content)).paragraphs)
+        assert "草稿" in text and "编写接口测试用例并记录缺陷" in text
+        manifests = [json.loads(path.read_text(encoding="utf-8")) for path in (tmp_path / "exports").glob("*.docx.json")]
+        assert len(manifests) == 1
+        assert manifests[0]["draft"] is True
+        assert manifests[0]["unresolved_blocking"] == 1
+        assert manifests[0]["review"] == "blocked"
+
+
+def test_resolved_blocking_allows_formal_export(tmp_path):
+    from app.models import AIInfo, Item, ResumeContent, Section, resume_hash
+
+    with new_client(tmp_path) as client:
+        content = ResumeContent(name="真实输入", contact="me@example.com", target_role="测试工程师", sections=[
+            Section(id="work", title="测试经历", kind="work", items=[Item(id="case", text="编写接口测试用例并记录缺陷。")])
+        ])
+        info = AIInfo(job_id="job", review_job_id="job", review_status="blocked", content_hash=resume_hash(content),
+                      skill_version="test", issues=[{"item_id": "case", "severity": "blocking", "code": "review",
+                                                     "message": "请核对", "resolution": {"action": "source_reviewed", "revision": 1}}])
+        row = client.app.state.store.create(content, "ai", "编写接口测试用例并记录缺陷。", ai=info)
+
+        result = client.post(f"/api/resumes/{row.id}/exports", json={"format": "docx", "expected_revision": 1})
         assert result.status_code == 200
-        assert "编写接口测试用例并记录缺陷" in "\n".join(p.text for p in Document(BytesIO(result.content)).paragraphs)
+        assert "草稿" not in "\n".join(p.text for p in Document(BytesIO(result.content)).paragraphs)
+        manifests = [json.loads(path.read_text(encoding="utf-8")) for path in (tmp_path / "exports").glob("*.docx.json")]
+        assert manifests[0]["draft"] is False
+        assert manifests[0]["unresolved_blocking"] == 0
 
 
 def test_formal_docx_is_editable_and_matches_confirmed_content(tmp_path):

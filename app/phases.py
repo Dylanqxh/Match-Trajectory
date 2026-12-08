@@ -96,7 +96,11 @@ def transition(job, result):
             review['quality'] = report.model_dump()
         issues = [i.model_dump() for i in [*output.issues, *warnings, *editorial, *quality_issues(report)]]
         updates = {'review': review, 'issues': issues}
-        editorial_fix = (report and report.status == 'revise') or any(i.repair_action == 'revise' for i in [*warnings, *editorial])
+        report_fix = bool(report and report.status == 'revise' and any(
+            row.action == 'revise' and row.dimension != 'readability' for row in report.dimensions))
+        actionable = any(i.severity in ('blocking', 'warning') and i.repair_action == 'revise'
+                         for i in [*warnings, *editorial])
+        editorial_fix = report_fix or actionable
         if (output.verdict == 'pass' and not editorial_fix) or not policy.can_revise(job):
             return Transition('done', updates)
         proposed = {**job, **updates}

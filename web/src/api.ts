@@ -12,9 +12,12 @@ export interface AIInfo { job_id: string; review_job_id: string; review_status: 
 export interface Resume { id: string; revision: number; confirmed_revision: number | null; origin: "manual" | "demo" | "ai"; content: Content; updated_at: string; ai: AIInfo | null }
 export interface Summary { id: string; revision: number; origin: string; name: string; target_role: string }
 export const emptyContent: Content = { name: "", target_role: "", contact: "", location: "", profile_note: "", summary: "", education: [], sections: [] };
-export interface GenerationIssue { item_id: string; severity: "blocking" | "warning"; code: string; message: string; suggestion?: string; resolution?: { action: string; revision: number; explanation?: string; evidence_ids?: string[] } }
+export interface GenerationIssue { item_id: string; severity: "blocking" | "warning" | "suggestion"; code: string; message: string; suggestion?: string; resolution?: { action: string; revision: number; explanation?: string; evidence_ids?: string[] } }
 export function unresolvedBlocking(issue: GenerationIssue): boolean {
   return issue.severity === "blocking" && !["deleted", "source_reviewed"].includes(issue.resolution?.action || "");
+}
+export function unresolvedBlockingCount(issues: GenerationIssue[] = []): number {
+  return issues.filter(unresolvedBlocking).length;
 }
 export interface GenerationSummary { id: string; state: string; stage: string; target_role: string; mode: string; adopted_resume_id: string | null; resume_id: string | null; group_id?: string | null; lineage_id?: string | null; created_at: string; updated_at: string }
 export interface GenerationJob extends GenerationSummary {

@@ -150,7 +150,7 @@ class ReviewDraft(Draft):
 
 class Issue(StrictModel):
     item_id: str = Field(default="document", max_length=80)
-    severity: Literal["blocking", "warning"]
+    severity: Literal["blocking", "warning", "suggestion"]
     code: Literal["reference", "unsupported", "attribution", "conflict", "quality", "fit", "structure", "fact_card_conflict"]
     message: str = Field(min_length=1, max_length=500)
     suggestion: str = Field(default="", max_length=500)

@@ -96,7 +96,7 @@ def test_readability_warnings_are_actionable_and_do_not_claim_factual_errors():
     issues = validate_quality(draft)
     assert any(i.item_id == "i1" and "压缩" in i.message for i in issues)
     assert any(i.item_id == "__summary" for i in issues)
-    assert all(i.severity == "warning" and i.code == "quality" for i in issues)
+    assert all(i.severity == "suggestion" and i.code == "quality" for i in issues)
 
 
 def test_dates_cannot_be_recombined_from_separate_source_periods():

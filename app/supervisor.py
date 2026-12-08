@@ -27,8 +27,10 @@ def eligible_issues(job):
     return [index for index, issue in enumerate(job["issues"])
             if issue.get("repair_action") != "need_input"
             and issue.get("suggestion") != "材料缺口可后续补充，不能补造个人事实"
-            and (issue["severity"] == "blocking" or issue.get("repair_action") == "revise"
-                 or issue.get("suggestion") == "依据已有原文修正表达")]
+            and (issue["severity"] == "blocking"
+                 or (issue["severity"] == "warning"
+                     and (issue.get("repair_action") == "revise"
+                          or issue.get("suggestion") == "依据已有原文修正表达")))]
 
 
 def should_supervise(job):

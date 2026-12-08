@@ -28,4 +28,17 @@ describe("review issues", () => {
     expect(html).toContain("依据原文处理这一处");
     expect(html).not.toContain("自行核对并接管");
   });
+
+  it("separates suggestions from blocking issues and offers no resolve action", () => {
+    const issues = [
+      { item_id: "query", severity: "suggestion" as const, code: "quality", message: "单条信息偏长，请压缩为一个主要贡献。" },
+    ];
+    const groups = groupIssues(issues, sections, []);
+    expect(groups[0].severity).toBe("suggestion");
+    expect(groups[0].kind).toBe("写作建议");
+    const html = renderToStaticMarkup(<ReviewIssues issues={issues} sections={sections} education={[]} disabled={false} onResolve={() => undefined}/>);
+    expect(html).toContain("写作建议");
+    expect(html).toContain("条建议");
+    expect(html).not.toContain("依据原文处理这一处");
+  });
 });

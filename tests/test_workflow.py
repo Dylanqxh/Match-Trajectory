@@ -567,15 +567,16 @@ def test_fixed_education_is_used_verbatim_instead_of_model_rewriting(tmp_path):
     assert "me@example.com" not in json.dumps(model.calls, ensure_ascii=False)
 
 
-def test_long_draft_triggers_bounded_editorial_revision_even_if_model_review_passes(tmp_path):
+def test_long_draft_surfaces_a_suggestion_without_spending_a_revision(tmp_path):
     long_draft = json.loads(json.dumps(DRAFT))
     long_draft["sections"][0]["items"][0]["text"] = "使用 Java 完成课程预约查询接口，并编写测试记录。" * 7
     runner, jobs, _, _, model = setup(tmp_path, [PLAN, long_draft, PASS, DRAFT, PASS])
     job = runner.submit(request())
     asyncio.run(runner.run_one())
-    assert jobs.get(job["id"])["state"] == "ready"
-    assert [call[0] for call in model.calls] == ["plan", "draft", "review", "revise", "review"]
-    assert any(i["code"] == "quality" for i in model.calls[3][1]["issues_to_fix"])
+    result = jobs.get(job["id"])
+    assert result["state"] == "ready"
+    assert [call[0] for call in model.calls] == ["plan", "draft", "review"]
+    assert any(i["code"] == "quality" and i["severity"] == "suggestion" for i in result["issues"])
 
 
 def test_material_covers_blank_identity_and_typed_values_win(tmp_path):

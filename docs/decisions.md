@@ -40,6 +40,8 @@
 | D-001 | 2026-12-08 | proposed | 透传缓存 token 并计算成本，让预算从"次数/时长"变成"钱" |
 | D-002 | 2026-12-08 | refuted | 对高风险句子做上下文隔离的逐条审计，补 bulk 审阅的放水 |
 | D-003 | 2026-12-08 | proposed | 削减整篇审阅的职责，只判岗位适配与易读性 |
+| D-004 | 2026-12-08 | confirmed | 正式导出拦截未处理强阻断，草稿放行 |
+| D-005 | 2026-12-08 | confirmed | 审阅问题分强阻断/提示/建议三级，建议不再自动触发修正 |
 
 ## 未决问题
 
@@ -51,6 +53,7 @@
 - 与承诺的落差：README 写的是"逐项核对事实后再导出"。
 - 待定选项：① 实现硬拦截；② 不拦截，但在导出确认与文件内明确标注"未核对"；③ 仅对 blocking 拦截、对 warning 放行。
 - 决定前需要：至少一次真实使用记录，说明硬拦截是否会让用户卡住；以及导出物是否允许带"未核对"标记（涉及交付观感）。
+- 结论：采用③的变体——正式导出仅拦截未处理 blocking，草稿始终放行，manifest 记录未处理数量；见 D-004。真实用户是否会被卡住仍待试用记录。
 
 ### Q-002 门禁规则是否去样例化
 
@@ -113,6 +116,39 @@
 - 依赖：D-002（已 refuted；削减整篇审阅职责的前提不成立，需先证明目标场景下整篇审阅确实漏报，再另立假设）
 - 结果：（待填）
 - 代码：`app/workflow.py:review_stage`、`app/skill.py:validate_quality`、`app/writing_quality.py:editorial_quality`
+
+## D-004 正式导出拦截未处理强阻断，草稿放行
+
+- 状态：confirmed
+- 日期：2026-12-08
+- 触发：Q-001；`app/exports.py:check_export` 原来只校验 revision 与内容非空，有 blocking 问题的简历仍能下载正式文件；PRD F6.2 要求"无未处理强阻断即可正式导出"。
+- 决定：正式导出（`draft=False`）遇到未处理 blocking 时返回 422，提示修改、标记"这是真实的"或下载草稿；草稿导出（`draft=True`）始终允许；manifest 记录 `draft`、`review`、`unresolved_blocking`。
+- 假设：正式导出不再可能带未处理 blocking；草稿仍可下载；手工简历、示例简历、已解除 blocking 的版本和只有 warning/suggestion 的版本不受影响。
+- 代价与风险：用户可能被卡住，所以保留草稿逃生；`source_reviewed` / `deleted` 解除阻断；不拦截 warning、suggestion 和 gaps，避免把提示当成事实错误。不改则"逐项核对后再导出"只是文案。
+- 怎么验证：
+  1. `tests/test_exports.py::test_unresolved_blocking_blocks_formal_export_but_allows_draft`：正式 422，草稿 200，草稿带"草稿"标记，manifest `unresolved_blocking=1`。
+  2. `test_resolved_blocking_allows_formal_export`：`source_reviewed` 后正式导出 200，manifest `unresolved_blocking=0`。
+  3. 回归：`pytest tests -q` 全绿。
+- 依赖：无
+- 结果：confirmed（工程验证，2026-12-08）：上述两个测试通过；后端 418 passed，2 个 PDF 测试因当前沙箱 Playwright `EPERM` 失败，与导出逻辑无关。真实用户是否因拦截卡住、草稿观感是否可接受，仍待试用记录；因此 UI 同时保留草稿按钮和明确文案。
+- 代码：`app/exports.py:check_export`、`app/main.py:IncompleteResume` handler、`web/src/App.tsx:download`、`tests/test_exports.py`
+
+## D-005 审阅问题分强阻断/提示/建议三级
+
+- 状态：confirmed
+- 日期：2026-12-08
+- 触发：PRD F5.1 要求三级；当前 `Issue.severity` 只有 blocking/warning，长度、结构、版面类建议和事实提示混在一起，长草稿会自动触发修正调用，用户无法区分"必须处理"和"可以忽略"。
+- 决定：`Issue.severity` 增加 `suggestion`；`validate_quality` 的长度/重复/条目数问题、结构类 `gate_warnings`、`QualityReview.readability` 归为 suggestion；只有 blocking 影响正式导出；建议不触发自动 revise，提示和强阻断仍可触发。
+- 假设：三级文案能让用户区分必须处理与可忽略；建议不再消耗 revise 调用；blocking 判定和事实门禁不变。
+- 代价与风险：长草稿不再自动修正，用户可能忽略建议；supervisor 的可选问题集合收窄，只保留 warning/blocking；UI 需要新标签。不改则所有非阻断问题都叫"warning/建议"，用户无法判断优先级。
+- 怎么验证：
+  1. `tests/test_workflow.py::test_long_draft_surfaces_a_suggestion_without_spending_a_revision`：长草稿 `calls` 仍为 plan/draft/review，issues 中出现 suggestion。
+  2. `tests/test_resume_structure.py::test_readability_warnings_are_actionable_and_do_not_claim_factual_errors`：`validate_quality` 全部为 suggestion。
+  3. `web/src/reviewIssues.test.tsx`：suggestion 分组显示"写作建议"，不出现阻断处理按钮；`exportFlow.test.ts` 只统计未处理 blocking。
+  4. 回归：后端 418 passed、前端 54 passed、typecheck/ruff 通过。
+- 依赖：D-004
+- 结果：confirmed（工程验证，2026-12-08）：上述测试通过。真实用户对"强阻断/提示/建议"文案的理解和采纳率尚未验证；若误判率高，下一轮按类型调整分级。
+- 代码：`app/generation_models.py:Issue`、`app/skill.py:validate_quality`、`app/gates.py:gate_warnings`、`app/writing_quality.py:quality_issues`、`app/phases.py:transition`、`app/supervisor.py:eligible_issues`、`web/src/api.ts`、`web/src/reviewIssues.tsx`
 
 ---
 

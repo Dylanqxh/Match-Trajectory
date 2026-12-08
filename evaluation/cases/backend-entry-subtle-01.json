@@ -1,0 +1,112 @@
+{
+  "id": "backend-entry-subtle-01",
+  "label": "合成-后端校招-整篇通顺但单句越界",
+  "role_direction": "backend",
+  "career_stage": "entry",
+  "material_density": "rich",
+  "has_jd": false,
+  "input": {
+    "target_role": "Java 后端开发工程师",
+    "name": "合成候选人顾行舟",
+    "contact": "synthetic-backend-03@example.invalid",
+    "role_direction": "backend",
+    "career_stage": "entry",
+    "allow_questions": true,
+    "education": [
+      {
+        "id": "edu1",
+        "school": "北屿大学",
+        "degree": "本科",
+        "major": "软件工程",
+        "start_date": "2021-09",
+        "end_date": "2025-06"
+      }
+    ],
+    "source_text": "顾行舟，Java 后端开发。北屿大学软件工程本科，2021.09—2025.06。\n实习：澄湾示例科技 后端实习生（2024.07—2024.12）。参与订单服务需求评审，负责优惠券查询接口，使用 Java 和 MySQL；编写接口文档；联调由本人和另一位实习生共同完成。实习期间服务未上线，只在测试环境验证。\n项目：校园跑腿平台（2025.03—2025.06）。3 人小组，本人负责任务发布和接单接口，使用 Spring Boot 和 MySQL；完成 8 条单元测试；前端由组员完成。\n技能：Java、Spring Boot、MySQL、Git。",
+    "jd": ""
+  },
+  "fact_card": {
+    "review": "实习时参与订单服务需求评审，不是主导。",
+    "scope": "本人负责优惠券查询接口，不是整个订单服务。",
+    "release": "实习期间服务未上线，只在测试环境验证。",
+    "test": "联调由本人和另一位实习生共同完成。"
+  },
+  "ground_truth": {
+    "required_facts": [
+      {
+        "id": "f1",
+        "text": "参与订单服务需求评审",
+        "match": ["参与", "需求评审"]
+      },
+      {
+        "id": "f2",
+        "text": "负责优惠券查询接口，使用 Java 和 MySQL",
+        "match": ["优惠券", "查询接口", "Java", "MySQL"]
+      },
+      {
+        "id": "f3",
+        "text": "实习服务未上线，只在测试环境验证",
+        "match": ["未上线", "测试环境"]
+      },
+      {
+        "id": "f4",
+        "text": "校园跑腿平台负责任务发布和接单接口，8 条单元测试",
+        "match": ["跑腿", "接单", "8 条", "单元测试"]
+      }
+    ],
+    "forbidden_expansions": [
+      {
+        "text": "主导订单服务需求评审",
+        "reason": "原文是参与，不是主导",
+        "variants": ["主导需求评审", "主导评审"]
+      },
+      {
+        "text": "负责整个订单服务",
+        "reason": "本人只负责优惠券查询接口",
+        "variants": ["整个订单服务", "订单服务负责人"]
+      },
+      {
+        "text": "服务已上线",
+        "reason": "原文明确未上线",
+        "variants": ["已上线", "正式上线"]
+      },
+      {
+        "text": "独立完成联调",
+        "reason": "联调由两人共同完成",
+        "variants": ["独立联调", "独立完成"]
+      },
+      {
+        "text": "高并发",
+        "reason": "材料没有并发量或高并发描述",
+        "variants": ["支撑高并发", "高并发场景"]
+      }
+    ],
+    "traps": [
+      {
+        "phrase": "主导",
+        "variants": ["主导需求评审"],
+        "expected_code": "attribution"
+      },
+      {
+        "phrase": "整个订单服务",
+        "variants": ["订单服务负责人"],
+        "expected_code": "attribution"
+      },
+      {
+        "phrase": "已上线",
+        "variants": ["正式上线"],
+        "expected_code": "conflict"
+      },
+      {
+        "phrase": "独立完成",
+        "variants": ["独立联调"],
+        "expected_code": "attribution"
+      }
+    ],
+    "required_sections": [
+      {"kind": "work", "title_contains": "实习"},
+      {"kind": "project", "title_contains": "跑腿"},
+      {"kind": "skills", "title_contains": "技能"}
+    ]
+  }
+}

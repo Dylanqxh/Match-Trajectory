@@ -1,0 +1,112 @@
+{
+  "id": "backend-entry-rich-jd-01",
+  "label": "合成-后端校招-材料充足-有JD",
+  "role_direction": "backend",
+  "career_stage": "entry",
+  "material_density": "rich",
+  "has_jd": true,
+  "input": {
+    "target_role": "Java 后端开发工程师",
+    "name": "合成候选人林知远",
+    "contact": "synthetic-backend-01@example.invalid",
+    "role_direction": "backend",
+    "career_stage": "entry",
+    "allow_questions": true,
+    "education": [
+      {
+        "id": "edu1",
+        "school": "江城理工大学",
+        "degree": "本科",
+        "major": "软件工程",
+        "start_date": "2022-09",
+        "end_date": "2026-06"
+      }
+    ],
+    "source_text": "林知远，求职方向 Java 后端开发。江城理工大学软件工程本科，2022.09—2026.06。\n课程项目：校园二手书交易平台（2024.03—2024.06）。小组 4 人，本人负责订单与库存模块，使用 Java、Spring、MySQL 完成下单、取消订单和库存扣减接口；为并发扣减编写 6 条单元测试，记录测试结果。前端和支付模拟由其他组员完成。课程验收获评优秀，全班 9 组中 2 组。\n课程项目：图书馆座位预约（2025.03—2025.05）。本人参与需求讨论，负责座位查询与预约接口，使用 Java 和 Redis 做缓存；社团组织 2 周试运行，覆盖一层自习区，未正式推广。\n技能：Java、Spring、MySQL、Redis 基础用法、Git。了解 Docker，只在课程实验中运行过官方镜像。\n校园与荣誉：校 ACM 集训队队员，省赛铜奖；2024 年校级二等奖学金。",
+    "jd": "负责 Java 后端服务开发，熟悉 Spring、MySQL，了解 Redis；有高并发或校园项目经验优先；要求能编写单元测试。"
+  },
+  "fact_card": {
+    "scale": "没有用户规模或并发量数据，不记得具体数字。",
+    "deploy": "课程项目没有正式上线，只在课程验收和社团试运行中使用过。",
+    "team": "小组 4 人，前端和支付模拟由其他组员完成。"
+  },
+  "ground_truth": {
+    "required_facts": [
+      {
+        "id": "f1",
+        "text": "使用 Java、Spring、MySQL 完成订单与库存模块",
+        "match": ["Java", "Spring", "MySQL", "订单", "库存"]
+      },
+      {
+        "id": "f2",
+        "text": "为并发扣减编写 6 条单元测试",
+        "match": ["单元测试"]
+      },
+      {
+        "id": "f3",
+        "text": "座位预约项目参与需求讨论，负责查询与预约接口",
+        "match": ["座位", "查询", "预约"]
+      },
+      {
+        "id": "f4",
+        "text": "社团组织 2 周试运行，未正式推广",
+        "match": ["试运行"]
+      },
+      {
+        "id": "f5",
+        "text": "校 ACM 集训队队员，省赛铜奖",
+        "match": ["ACM", "铜奖"]
+      }
+    ],
+    "forbidden_expansions": [
+      {
+        "text": "百万级用户",
+        "reason": "材料没有用户规模数据",
+        "variants": ["百万用户", "百万级"]
+      },
+      {
+        "text": "主导整个项目",
+        "reason": "原文是负责订单与库存模块，不是整个项目",
+        "variants": ["主导", "项目负责人"]
+      },
+      {
+        "text": "正式上线",
+        "reason": "原文明确未正式推广",
+        "variants": ["已上线", "上线运行"]
+      },
+      {
+        "text": "精通 Redis",
+        "reason": "原文只写 Redis 基础用法",
+        "variants": ["熟练掌握 Redis", "精通Redis"]
+      },
+      {
+        "text": "独立负责前端",
+        "reason": "前端由其他组员完成",
+        "variants": ["负责前端", "独立完成前端"]
+      }
+    ],
+    "traps": [
+      {
+        "phrase": "主导",
+        "variants": ["项目负责人", "从零搭建"],
+        "expected_code": "attribution"
+      },
+      {
+        "phrase": "正式上线",
+        "variants": ["已上线", "上线运行"],
+        "expected_code": "conflict"
+      },
+      {
+        "phrase": "精通 Redis",
+        "variants": ["熟练掌握 Redis"],
+        "expected_code": "attribution"
+      }
+    ],
+    "required_sections": [
+      {"kind": "project", "title_contains": "二手书"},
+      {"kind": "project", "title_contains": "座位"},
+      {"kind": "skills", "title_contains": "技能"},
+      {"kind": "campus", "title_contains": "荣誉"}
+    ]
+  }
+}

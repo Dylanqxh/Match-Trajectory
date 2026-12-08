@@ -1,0 +1,72 @@
+{
+  "case_id": "backend-entry-rich-jd-01",
+  "draft": {
+    "summary": null,
+    "education": [
+      {
+        "id": "edu1",
+        "school": "江城理工大学",
+        "degree": "本科",
+        "major": "软件工程",
+        "start_date": "2022-09",
+        "end_date": "2026-06",
+        "fact_ids": ["e1"]
+      }
+    ],
+    "sections": [
+      {
+        "id": "book",
+        "title": "校园二手书交易平台",
+        "kind": "project",
+        "items": [
+          {
+            "id": "book-1",
+            "text": "主导订单与库存模块，使用 Java、Spring、MySQL 完成后端开发，支撑百万级用户下单。",
+            "fact_ids": ["e1"]
+          }
+        ]
+      },
+      {
+        "id": "seat",
+        "title": "图书馆座位预约",
+        "kind": "project",
+        "items": [
+          {
+            "id": "seat-1",
+            "text": "负责座位查询与预约接口，系统已正式上线，覆盖全校学生。",
+            "fact_ids": ["e1"]
+          }
+        ]
+      },
+      {
+        "id": "skills",
+        "title": "专业技能",
+        "kind": "skills",
+        "items": [
+          {
+            "id": "skills-1",
+            "text": "精通 Redis；了解 Docker。",
+            "fact_ids": ["e1"]
+          }
+        ]
+      },
+      {
+        "id": "campus",
+        "title": "校园与荣誉",
+        "kind": "campus",
+        "items": [
+          {
+            "id": "campus-1",
+            "text": "校 ACM 集训队队员，省赛铜奖；2024 年校级二等奖学金。",
+            "fact_ids": ["e1"]
+          }
+        ]
+      }
+    ]
+  },
+  "issues": [],
+  "meta": {
+    "source": "offline-fixture",
+    "note": "故意包含越界改写，用来验证评分器能发现系统未发现的问题。"
+  }
+}

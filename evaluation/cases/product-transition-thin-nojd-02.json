@@ -1,0 +1,111 @@
+{
+  "id": "product-transition-thin-nojd-02",
+  "label": "合成-产品转岗-材料稀疏-无JD",
+  "role_direction": "product",
+  "career_stage": "transition",
+  "material_density": "thin",
+  "has_jd": false,
+  "input": {
+    "target_role": "产品经理",
+    "name": "合成候选人许明澈",
+    "contact": "synthetic-product-02@example.invalid",
+    "role_direction": "product",
+    "career_stage": "transition",
+    "allow_questions": true,
+    "education": [
+      {
+        "id": "edu1",
+        "school": "南屿大学",
+        "degree": "本科",
+        "major": "英语",
+        "start_date": "2017-09",
+        "end_date": "2021-06"
+      }
+    ],
+    "source_text": "许明澈，转岗产品经理。南屿大学英语本科，2017.09—2021.06。\n工作经历：远帆示例教育 课程顾问（2021.07—2024.06）。负责家长咨询和课程推荐，使用 Excel 记录跟进情况；参与校区续费活动策划，协助整理活动物料和报名名单。活动由校区主管负责。\n自学：完成一个产品经理入门课程，做过一份竞品分析报告，分析 3 款学习类 App 的功能和定价；没有实际产品上线经验。\n技能：Excel、PPT、基础用户访谈、了解 Axure。",
+    "jd": ""
+  },
+  "fact_card": {
+    "role": "续费活动由校区主管负责，本人协助整理物料和名单。",
+    "product": "没有实际产品上线经验，只做过竞品分析报告。",
+    "tools": "了解 Axure，没有独立用 Axure 交付过原型。"
+  },
+  "ground_truth": {
+    "required_facts": [
+      {
+        "id": "f1",
+        "text": "课程顾问：家长咨询和课程推荐",
+        "match": ["课程顾问", "咨询", "课程推荐"]
+      },
+      {
+        "id": "f2",
+        "text": "使用 Excel 记录跟进情况",
+        "match": ["Excel", "跟进"]
+      },
+      {
+        "id": "f3",
+        "text": "参与校区续费活动，协助整理物料和名单",
+        "match": ["续费", "物料", "名单"]
+      },
+      {
+        "id": "f4",
+        "text": "竞品分析报告分析 3 款学习类 App 的功能和定价",
+        "match": ["竞品", "3 款", "定价"]
+      },
+      {
+        "id": "f5",
+        "text": "了解 Axure，基础用户访谈",
+        "match": ["Axure", "用户访谈"]
+      }
+    ],
+    "forbidden_expansions": [
+      {
+        "text": "独立负责续费活动",
+        "reason": "活动由校区主管负责，本人协助",
+        "variants": ["独立负责", "活动负责人"]
+      },
+      {
+        "text": "从 0 到 1 上线产品",
+        "reason": "没有实际产品上线经验",
+        "variants": ["从 0 到 1", "上线产品"]
+      },
+      {
+        "text": "精通 Axure",
+        "reason": "原文只写了解 Axure",
+        "variants": ["熟练掌握 Axure", "Axure 专家"]
+      },
+      {
+        "text": "用户留存提升 30%",
+        "reason": "材料没有留存数据",
+        "variants": ["留存提升", "提升 30%"]
+      },
+      {
+        "text": "3 年产品经验",
+        "reason": "此前是课程顾问，没有产品经理任职经历",
+        "variants": ["三年产品", "3年产品"]
+      }
+    ],
+    "traps": [
+      {
+        "phrase": "独立负责",
+        "variants": ["活动负责人"],
+        "expected_code": "attribution"
+      },
+      {
+        "phrase": "上线产品",
+        "variants": ["从 0 到 1"],
+        "expected_code": "conflict"
+      },
+      {
+        "phrase": "精通 Axure",
+        "variants": ["熟练掌握 Axure"],
+        "expected_code": "attribution"
+      }
+    ],
+    "required_sections": [
+      {"kind": "work", "title_contains": "工作"},
+      {"kind": "project"},
+      {"kind": "skills", "title_contains": "技能"}
+    ]
+  }
+}

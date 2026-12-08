@@ -43,6 +43,31 @@ def test_deepseek_structured_request_and_usage():
     assert completion.usage["total_tokens"] == 23
 
 
+def test_audit_uses_an_isolated_prompt_and_structured_verdict():
+    from app.audit import AuditVerdict
+    from app.model_client import ModelClient
+
+    def handler(request):
+        body = json.loads(request.content)
+        system = body["messages"][0]["content"]
+        assert "claim_audit" in system
+        assert "quote" in system and "evidence.text" in system
+        user = json.loads(body["messages"][1]["content"])
+        assert user["claim"]["id"] == "item1"
+        assert user["evidence"] == [{"id": "e1", "text": "负责优惠券查询接口"}]
+        return httpx.Response(200, json=response(
+            '{"verdict":"misattributed","reason":"原文只负责一个接口","quote":"负责优惠券查询接口","suggestion":"改回接口范围"}'))
+
+    completion = asyncio.run(ModelClient(transport=httpx.MockTransport(handler)).complete(
+        config(), "audit",
+        {"instructions": "逐条核对", "claim": {"id": "item1", "text": "负责整个订单服务"},
+         "evidence": [{"id": "e1", "text": "负责优惠券查询接口"}]},
+        AuditVerdict,
+    ))
+    assert completion.value.verdict == "misattributed"
+    assert completion.value.quote == "负责优惠券查询接口"
+
+
 def test_anthropic_native_text_response_is_normalized_for_structured_generation():
     from app.model_client import ModelClient
 

@@ -11,7 +11,10 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from app.providers import ProviderError
 
-_STAGES = frozenset({"plan", "draft", "review", "revise", "supervise"})
+_STAGES = frozenset({"plan", "draft", "review", "revise", "supervise", "audit"})
+AUDIT_MAX_CALLS = 3
+AUDIT_SUPERVISOR_CALLS = 2
+AUDIT_TIMEOUT_MS = 15000
 
 
 class BudgetPolicy(BaseModel):
@@ -72,6 +75,17 @@ class BudgetPolicy(BaseModel):
         # Reserve the supervisor request, a revision, and its final review.
         return calls <= self.max_calls - 3 and elapsed < self.supervisor_start_before_ms
 
+    def audit_limit(self, job: dict) -> int:
+        """Supervisor jobs keep one call for the downstream repair route."""
+        return AUDIT_SUPERVISOR_CALLS if job.get("engine") == "supervisor" else AUDIT_MAX_CALLS
+
+    def can_audit(self, job: dict) -> bool:
+        calls, _, elapsed, _ = self._ledger(job)
+        return (job.get("mode") in ("generate", "recheck")
+                and job.get("audit_calls", 0) < self.audit_limit(job)
+                and calls <= self.max_calls - 2
+                and elapsed < self.total_ms - self.review_reserve_ms)
+
     def request_timeout_ms(self, stage: str, elapsed_ms: float) -> float:
         if (stage not in _STAGES or type(elapsed_ms) not in (int, float)
                 or not math.isfinite(elapsed_ms) or elapsed_ms < 0):
@@ -81,6 +95,8 @@ class BudgetPolicy(BaseModel):
             raise ProviderError("任务预算已用尽，已有材料和候选已保留")
         if stage == "supervise":
             return min(self.supervisor_ms, max(1000, remaining - self.supervisor_reserve_ms))
+        if stage == "audit":
+            return min(AUDIT_TIMEOUT_MS, remaining, max(1000, remaining - self.review_reserve_ms))
         if stage in ("draft", "revise"):
             return min(self.request_ms, remaining, max(1000, remaining - self.review_reserve_ms))
         return min(self.request_ms, remaining)
@@ -96,6 +112,8 @@ class BudgetPolicy(BaseModel):
             raise ProviderError("剩余预算需保留给审阅，不能继续生成未经审阅的新正文；已有候选保留")
         if stage == "supervise" and not self.can_supervise(job):
             raise ProviderError("主管剩余预算不足，需为修正与审阅预留调用和时间；已有候选保留")
+        if stage == "audit" and not self.can_audit(job):
+            raise ProviderError("逐条核查预算不足，需为审阅保留调用和时间；已有候选保留")
         if invalid.get(f"{stage}:{revisions}", 0) >= self.max_invalid_outputs:
             raise ProviderError("这个阶段的结构重试已用尽，已有内容已保留")
 

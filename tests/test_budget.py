@@ -48,6 +48,22 @@ def test_last_review_and_last_safe_draft_are_allowed():
     DEFAULT_POLICY.validate_request("draft", job(calls=6, elapsed_ms=164999))
 
 
+def test_audit_budget_leaves_the_last_review_call_and_caps_its_own_calls():
+    DEFAULT_POLICY.validate_request("audit", job(calls=6))
+    with pytest.raises(ProviderError, match="核查"):
+        DEFAULT_POLICY.validate_request("audit", job(calls=7))
+    DEFAULT_POLICY.validate_request("audit", job(calls=2, audit_calls=2))
+    with pytest.raises(ProviderError, match="核查"):
+        DEFAULT_POLICY.validate_request("audit", job(calls=2, audit_calls=3))
+    DEFAULT_POLICY.validate_request("audit", job(calls=2, audit_calls=1, engine="supervisor"))
+    with pytest.raises(ProviderError, match="核查"):
+        DEFAULT_POLICY.validate_request("audit", job(calls=2, audit_calls=2, engine="supervisor"))
+    with pytest.raises(ProviderError, match="核查"):
+        DEFAULT_POLICY.validate_request("audit", job(calls=0, elapsed_ms=170000))
+    with pytest.raises(ProviderError, match="核查"):
+        DEFAULT_POLICY.validate_request("audit", job(calls=0, mode="legacy"))
+
+
 def test_supervisor_schema_retry_cannot_spend_revision_and_review_calls():
     DEFAULT_POLICY.validate_request("supervise", job(calls=5,
         invalid_outputs={"supervise:0": 1}))
@@ -74,6 +90,7 @@ def test_routing_budget_uses_persisted_ledger(changes, revise, supervise):
 @pytest.mark.parametrize("stage,elapsed,want", [
     ("plan", 0, 45000), ("review", 170000, 10000),
     ("draft", 150000, 15000), ("revise", 164999, 1000),
+    ("audit", 0, 15000), ("audit", 170000, 1000),
     ("supervise", 0, 20000), ("supervise", 139000, 11000),
 ])
 def test_timeout_preserves_stage_reserves(stage, elapsed, want):

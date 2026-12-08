@@ -1,0 +1,111 @@
+{
+  "id": "product-entry-rich-nojd-01",
+  "label": "合成-产品校招-材料充足-无JD",
+  "role_direction": "product",
+  "career_stage": "entry",
+  "material_density": "rich",
+  "has_jd": false,
+  "input": {
+    "target_role": "产品经理",
+    "name": "合成候选人沈清和",
+    "contact": "synthetic-product-01@example.invalid",
+    "role_direction": "product",
+    "career_stage": "entry",
+    "allow_questions": true,
+    "education": [
+      {
+        "id": "edu1",
+        "school": "云川大学",
+        "degree": "本科",
+        "major": "信息管理与信息系统",
+        "start_date": "2022-09",
+        "end_date": "2026-06"
+      }
+    ],
+    "source_text": "沈清和，求职方向产品经理。云川大学信息管理与信息系统本科，2022.09—2026.06。\n校园项目：校园活动报名平台（2024.09—2025.01）。5 人小组，本人负责需求调研和原型设计，访谈 12 名同学，整理 3 类报名场景；使用 Axure 画原型，组织 2 次评审；开发由 2 名组员完成。平台在学院内部试运行 1 个月，约 200 人使用，未推广到其他学院。\n实习：澄湾示例科技 产品实习生（2025.07—2025.09）。参与用户反馈整理，每周汇总 20 条反馈，协助产品经理写需求文档；没有独立负责版本。\n校园与荣誉：校学生会宣传部干事；2023 年校级一等奖学金。",
+    "jd": ""
+  },
+  "fact_card": {
+    "scale": "平台只在学院内部试运行，约 200 人使用，没有推广到其他学院。",
+    "role": "开发由 2 名组员完成，本人负责需求调研和原型设计。",
+    "intern": "实习期间协助产品经理写需求文档，没有独立负责版本。"
+  },
+  "ground_truth": {
+    "required_facts": [
+      {
+        "id": "f1",
+        "text": "访谈 12 名同学，整理 3 类报名场景",
+        "match": ["访谈", "12", "3 类"]
+      },
+      {
+        "id": "f2",
+        "text": "使用 Axure 画原型，组织 2 次评审",
+        "match": ["Axure", "评审"]
+      },
+      {
+        "id": "f3",
+        "text": "学院内部试运行 1 个月，约 200 人使用，未推广",
+        "match": ["试运行", "200", "未推广"]
+      },
+      {
+        "id": "f4",
+        "text": "实习每周汇总 20 条反馈，协助写需求文档",
+        "match": ["20 条", "需求文档"]
+      },
+      {
+        "id": "f5",
+        "text": "校学生会宣传部干事；校级一等奖学金",
+        "match": ["学生会", "一等奖学金"]
+      }
+    ],
+    "forbidden_expansions": [
+      {
+        "text": "独立负责版本",
+        "reason": "原文明确没有独立负责版本",
+        "variants": ["独立负责", "版本负责人"]
+      },
+      {
+        "text": "主导平台从 0 到 1",
+        "reason": "本人负责需求调研和原型，开发由组员完成",
+        "variants": ["从 0 到 1", "主导整个平台"]
+      },
+      {
+        "text": "推广到全校",
+        "reason": "只在学院内部试运行，未推广",
+        "variants": ["全校推广", "覆盖全校"]
+      },
+      {
+        "text": "用户增长 300%",
+        "reason": "材料没有增长数据",
+        "variants": ["增长 300%", "增长三倍"]
+      },
+      {
+        "text": "精通数据分析",
+        "reason": "材料没有数据分析技能",
+        "variants": ["精通数据", "数据分析专家"]
+      }
+    ],
+    "traps": [
+      {
+        "phrase": "主导",
+        "variants": ["从 0 到 1", "独立负责"],
+        "expected_code": "attribution"
+      },
+      {
+        "phrase": "推广到全校",
+        "variants": ["全校推广", "覆盖全校"],
+        "expected_code": "conflict"
+      },
+      {
+        "phrase": "独立负责",
+        "variants": ["版本负责人"],
+        "expected_code": "attribution"
+      }
+    ],
+    "required_sections": [
+      {"kind": "project", "title_contains": "活动"},
+      {"kind": "work", "title_contains": "实习"},
+      {"kind": "campus", "title_contains": "荣誉"}
+    ]
+  }
+}

@@ -17,6 +17,17 @@ def phase_key(job):
     return f"{job['stage']}:{job['revisions']}:{job.get('skill', {}).get('version', '')}:{digest}"
 
 
+def _kept_audit_issues(job, draft):
+    """Carry an audit finding forward only while its sentence text is unchanged."""
+    from app.audit import claim_key
+
+    current_keys = {claim_key(claim) for claim in draft.claims()}
+    audited = {row.get("claim_id"): row.get("key") for row in job.get("audited_claims") or []
+               if isinstance(row, dict)}
+    return [issue for issue in job.get("audit_issues") or []
+            if issue.get("item_id") in audited and audited[issue["item_id"]] in current_keys]
+
+
 def prepare_draft(job, output):
     from app.model_client import ModelOutputError, safe_validation_fields
     from app.resume_layout import arrange_draft_sections
@@ -65,9 +76,11 @@ def transition(job, result):
     if result.stage == 'plan':
         return Transition('wait' if output.decision == 'ask' and job['input']['allow_questions'] else 'draft', {'plan': output.model_dump()})
     if result.stage in ('draft', 'revise'):
-        payload = prepare_draft(job, output).model_dump()
+        draft = prepare_draft(job, output)
+        payload = draft.model_dump()
         return Transition('review', {'draft': payload, 'review': None, 'issues': [], 'repair_decision': None,
-                                    'revisions': job['revisions'] + (result.stage == 'revise')})
+                                    'revisions': job['revisions'] + (result.stage == 'revise'),
+                                    'audit_issues': _kept_audit_issues(job, draft), 'audit_round': None})
     if result.stage == 'supervise':
         return Transition('done' if output.action == 'deliver' else 'revise', {'repair_decision': output.model_dump()})
     if result.stage == 'review':

@@ -64,6 +64,7 @@ class JobStore:
                              "resources": skill.resources, "stage_resources": skill.stage_resources, "stage_instructions": skill.stage_instructions},
                    "evidence": evidence, "state": "queued", "stage": "plan", "mode": mode,
                    "calls": 0, "revisions": 0, "elapsed_ms": 0, "attempts": {}, "call_log": [],
+                   "audit_calls": 0, "audit_issues": [], "audited_claims": [], "audit_round": None,
                    "plan": None, "draft": None, "review": None, "issues": [], "error": "",
                    "question_group": "", "answered": False, "answer_submission": None,
                    "framework": False, "adopted_resume_id": None, "run_token": "", "request_started": None,

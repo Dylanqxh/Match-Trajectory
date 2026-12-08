@@ -10,6 +10,7 @@ from app.budget import budget_for_job
 from app.generation_models import (
     Draft,
     Evidence,
+    Issue,
     Plan,
     Review,
     ReviewDraft,
@@ -178,8 +179,8 @@ class Workflow(GenerationService):
             item["text"] = re.sub(r"\s+", " ", text).strip()
         return context
 
-    async def _request(self, job, token, schema):
-        stage = job["stage"]
+    async def _request(self, job, token, schema, *, stage=None, context=None):
+        stage = stage or job["stage"]
         key = f"{stage}:{job['revisions']}"
         config = self.registry.get(job["config_revision"])
         policy = budget_for_job(job)
@@ -187,6 +188,8 @@ class Workflow(GenerationService):
         def reserve(current, _):
             policy.validate_request(stage, current)
             current["calls"] += 1
+            if stage == "audit":
+                current["audit_calls"] = current.get("audit_calls", 0) + 1
             current["request_started"] = time.time()
             current["attempts"][key] = current["attempts"].get(key, 0) + 1
 
@@ -197,7 +200,7 @@ class Workflow(GenerationService):
         try:
             timeout = policy.request_timeout_ms(stage, job["elapsed_ms"]) / 1000
             async with asyncio.timeout(timeout):
-                context = self._context(job, stage)
+                context = context if context is not None else self._context(job, stage)
                 call = self.client.delegate(config, context) if stage == "supervise" else self.client.complete(config, stage, context, schema)
                 task = asyncio.create_task(call)
                 self._active = (job["id"], task)
@@ -355,8 +358,76 @@ class Workflow(GenerationService):
         checks = [*validate_draft(candidate, [Evidence.model_validate(e) for e in job["evidence"]]), *blocking_gates(job, candidate)]
         if checks:
             return StageResult("review", phase_key(job), "program_issues", [i.model_dump() for i in checks])
+        from app.audit import audit_enabled, merge_review
+
+        audit_issues = []
+        if audit_enabled(job):
+            if job.get("audit_round") == job["revisions"]:
+                audit_issues = [Issue.model_validate(row) for row in job.get("audit_issues") or []]
+            else:
+                await self._audit_candidate(job, token, candidate)
+                job = self.jobs.get(job["id"])
+                audit_issues = [Issue.model_validate(row) for row in job.get("audit_issues") or []]
         schema = WritingReview if job["skill"].get("stage_instructions") else Review
-        return await self._stage_call(job, token, "review", schema)
+        result = await self._stage_call(job, token, "review", schema)
+        if result.kind == "output" and audit_issues:
+            return StageResult("review", result.key, "output", merge_review(result.value, audit_issues))
+        return result
+
+    async def _audit_candidate(self, job, token, candidate):
+        from app.audit import (
+            AuditVerdict,
+            audit_context,
+            failure_issue,
+            select_claims,
+            unfinished_issue,
+            verdict_issue,
+        )
+
+        evidence = [Evidence.model_validate(e) for e in job["evidence"]]
+        sources = {e.id: e.text for e in evidence}
+        audited = {row.get("key") for row in job.get("audited_claims") or [] if isinstance(row, dict)}
+        policy = budget_for_job(job)
+        selected = select_claims(candidate, evidence, audited, policy.audit_limit(job))
+        if not selected:
+            self._finish_audit(job["id"], token, job["revisions"])
+            return
+        for claim, _, _ in selected:
+            current = self.jobs.get(job["id"])
+            if not budget_for_job(current).can_audit(current):
+                self._record_audit(job["id"], token, claim, unfinished_issue())
+                break
+            context = audit_context(job, claim, sources)
+            try:
+                verdict = await self._request(job, token, AuditVerdict, stage="audit", context=context)
+            except ProviderError:
+                self._record_audit(job["id"], token, claim, failure_issue())
+                break
+            self._record_audit(job["id"], token, claim, verdict_issue(claim, verdict, sources))
+        self._finish_audit(job["id"], token, job["revisions"])
+
+    def _record_audit(self, job_id, token, claim, issue):
+        from app.audit import claim_key
+
+        def apply(current, _):
+            rows = current.setdefault("audited_claims", [])
+            key = claim_key(claim)
+            if key in {row.get("key") for row in rows if isinstance(row, dict)}:
+                return
+            rows.append({"key": key, "claim_id": claim.id})
+            if issue is not None:
+                current.setdefault("audit_issues", []).append(issue.model_dump())
+
+        with suppress(StaleRun):
+            self._change(job_id, token, apply)
+
+    def _finish_audit(self, job_id, token, revisions):
+        def apply(current, _):
+            current["audit_round"] = revisions
+            current.setdefault("audit_issues", [])
+
+        with suppress(StaleRun):
+            self._change(job_id, token, apply)
 
     async def supervise_stage(self, job, token):
         from app.budget import budget_for_job

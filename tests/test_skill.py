@@ -40,6 +40,10 @@ def test_stage_load_keeps_editorial_and_role_files_without_rejected_rules():
     assert "references/editorial.md" not in bundle.stage_resources["plan"]
     assert "references/editorial.md" not in bundle.stage_resources["review"]
     for stage, paths in bundle.stage_resources.items():
+        if stage == "audit":
+            assert "references/claim-audit.md" in paths
+            assert "references/review-boundaries.md" in paths
+            continue
         assert f"references/roles/{bundle.role}.md" in paths
         assert "references/writing-sources.md" not in paths
         assert "writing-sources" not in bundle.stage_instructions[stage]

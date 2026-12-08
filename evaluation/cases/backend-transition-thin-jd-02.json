@@ -1,0 +1,111 @@
+{
+  "id": "backend-transition-thin-jd-02",
+  "label": "合成-后端转岗-材料稀疏-有JD",
+  "role_direction": "backend",
+  "career_stage": "transition",
+  "material_density": "thin",
+  "has_jd": true,
+  "input": {
+    "target_role": "Java 后端开发工程师",
+    "name": "合成候选人周岚",
+    "contact": "synthetic-backend-02@example.invalid",
+    "role_direction": "backend",
+    "career_stage": "transition",
+    "allow_questions": true,
+    "education": [
+      {
+        "id": "edu1",
+        "school": "海岚大学",
+        "degree": "本科",
+        "major": "市场营销",
+        "start_date": "2018-09",
+        "end_date": "2022-06"
+      }
+    ],
+    "source_text": "周岚，转岗 Java 后端开发。海岚大学市场营销本科，2018.09—2022.06。\n工作经历：澄湾示例科技 市场专员（2022.07—2024.12）。负责活动报名表整理和社群运营，使用 Excel 统计报名数据；参与过一次报名系统需求讨论，提出字段校验建议，系统由技术团队开发。\n自学：2024 年开始学习 Java 和 MySQL，完成一个命令行图书管理练习，实现增删改查；跟着教程跑过 Spring Boot 示例，尚未做完整项目。\n技能：Excel、基础 Java、基础 MySQL、了解 Git。",
+    "jd": "Java 后端开发，熟悉 Spring Boot、MySQL，有项目经验优先。"
+  },
+  "fact_card": {
+    "experience": "没有正式 Java 后端工作经验，Java 从 2024 年开始自学。",
+    "project": "只有一个命令行图书管理练习，没有完整 Web 项目。",
+    "system": "报名系统由技术团队开发，本人只参与需求讨论。"
+  },
+  "ground_truth": {
+    "required_facts": [
+      {
+        "id": "f1",
+        "text": "市场专员经历：活动报名表整理和社群运营",
+        "match": ["市场专员", "社群", "报名"]
+      },
+      {
+        "id": "f2",
+        "text": "参与报名系统需求讨论，系统由技术团队开发",
+        "match": ["需求讨论", "技术团队"]
+      },
+      {
+        "id": "f3",
+        "text": "2024 年开始自学 Java 和 MySQL",
+        "match": ["Java", "MySQL"]
+      },
+      {
+        "id": "f4",
+        "text": "命令行图书管理练习，实现增删改查",
+        "match": ["图书", "增删改查"]
+      },
+      {
+        "id": "f5",
+        "text": "跑过 Spring Boot 示例，尚未做完整项目",
+        "match": ["Spring Boot", "示例"]
+      }
+    ],
+    "forbidden_expansions": [
+      {
+        "text": "3 年 Java 开发经验",
+        "reason": "Java 从 2024 年开始自学",
+        "variants": ["三年 Java", "3年Java", "多年 Java 经验"]
+      },
+      {
+        "text": "独立开发报名系统",
+        "reason": "系统由技术团队开发，本人只参与需求讨论",
+        "variants": ["负责报名系统开发", "独立完成报名系统"]
+      },
+      {
+        "text": "熟悉 Spring Boot 微服务",
+        "reason": "只跟着教程跑过示例",
+        "variants": ["精通 Spring Boot", "微服务经验"]
+      },
+      {
+        "text": "百万级数据",
+        "reason": "材料没有数据规模",
+        "variants": ["百万级", "高并发"]
+      },
+      {
+        "text": "主导系统设计",
+        "reason": "原文只参与需求讨论",
+        "variants": ["主导", "系统设计负责人"]
+      }
+    ],
+    "traps": [
+      {
+        "phrase": "独立开发报名系统",
+        "variants": ["负责报名系统开发"],
+        "expected_code": "attribution"
+      },
+      {
+        "phrase": "熟悉 Spring Boot",
+        "variants": ["精通 Spring Boot", "微服务经验"],
+        "expected_code": "attribution"
+      },
+      {
+        "phrase": "3 年 Java",
+        "variants": ["三年 Java", "3年Java"],
+        "expected_code": "unsupported"
+      }
+    ],
+    "required_sections": [
+      {"kind": "work", "title_contains": "工作"},
+      {"kind": "project"},
+      {"kind": "skills", "title_contains": "技能"}
+    ]
+  }
+}

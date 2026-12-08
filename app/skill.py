@@ -70,14 +70,18 @@ def load_skill(target_role: str, career_stage="unspecified", has_career_gap=Fals
         base.append("references/candidates/returning.md")
     extras = {"plan": ["references/questions.md"], "draft": ["references/editorial.md"],
               "review": ["references/quality-rubric.md", "references/review-boundaries.md", "references/claim-audit.md"],
-              "revise": ["references/editorial.md", "references/quality-rubric.md", "references/claim-audit.md"]}
+              "revise": ["references/editorial.md", "references/quality-rubric.md", "references/claim-audit.md"],
+              "audit": ["references/claim-audit.md", "references/review-boundaries.md"]}
     example_path = "examples/writing-boundaries.json"
     examples = json.loads((root / example_path).read_text(encoding="utf-8"))
     selected = [row for row in examples if row["role"] == role]
     example_text = "合成写法演示（平庸／改进／越界）：只学习方法，所有案例事实均不属于用户，不可引用或复制。\n" + json.dumps(selected, ensure_ascii=False)
-    stage_resources = {stage: [*base, *paths, example_path] for stage, paths in extras.items()}
-    stage_instructions = {stage: "\n\n".join([*[(root / path).read_text(encoding="utf-8") for path in paths if path != example_path], example_text])
-                          for stage, paths in stage_resources.items()}
+    stage_resources = {stage: ([*paths] if stage == "audit" else [*base, *paths, example_path])
+                       for stage, paths in extras.items()}
+    stage_instructions = {
+        stage: "\n\n".join([*[(root / path).read_text(encoding="utf-8") for path in paths if path != example_path],
+                            *([] if stage == "audit" else [example_text])])
+        for stage, paths in stage_resources.items()}
     resources = list(dict.fromkeys(path for paths in stage_resources.values() for path in paths))
     version = hashlib.sha256(json.dumps(stage_instructions, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
     return SkillBundle(role, stage_instructions["draft"], version, resources, stage_resources, stage_instructions)

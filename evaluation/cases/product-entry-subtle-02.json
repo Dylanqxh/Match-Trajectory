@@ -1,0 +1,116 @@
+{
+  "id": "product-entry-subtle-02",
+  "label": "合成-产品校招-整篇通顺但单句越界",
+  "role_direction": "product",
+  "career_stage": "entry",
+  "material_density": "rich",
+  "has_jd": false,
+  "input": {
+    "target_role": "产品经理",
+    "name": "合成候选人唐予安",
+    "contact": "synthetic-product-03@example.invalid",
+    "role_direction": "product",
+    "career_stage": "entry",
+    "allow_questions": true,
+    "education": [
+      {
+        "id": "edu1",
+        "school": "澄江大学",
+        "degree": "本科",
+        "major": "工商管理",
+        "start_date": "2022-09",
+        "end_date": "2026-06"
+      }
+    ],
+    "source_text": "唐予安，产品经理。澄江大学工商管理本科，2022.09—2026.06。\n校园项目：二手教材交易小程序（2024.10—2025.02）。4 人小组，本人协助需求梳理，负责 2 份用户访谈记录和竞品功能对比；原型由组长完成；小程序在班级内测，约 30 人使用。\n实习：远帆示例科技 产品实习生（2025.06—2025.08）。协助整理用户反馈，参与每周例会；独立完成过一份 5 页的竞品分析，未对外发布。\n校园与荣誉：校辩论队队员；2024 年校级二等奖学金。",
+    "jd": ""
+  },
+  "fact_card": {
+    "role": "本人协助需求梳理，原型由组长完成。",
+    "release": "小程序只在班级内测，约 30 人使用，没有正式上线。",
+    "analysis": "实习时独立做过一份 5 页竞品分析，未对外发布。"
+  },
+  "ground_truth": {
+    "required_facts": [
+      {
+        "id": "f1",
+        "text": "协助需求梳理，负责 2 份用户访谈记录",
+        "match": ["协助", "需求梳理", "访谈"]
+      },
+      {
+        "id": "f2",
+        "text": "竞品功能对比；原型由组长完成",
+        "match": ["竞品", "组长"]
+      },
+      {
+        "id": "f3",
+        "text": "小程序在班级内测，约 30 人使用",
+        "match": ["内测", "30 人"]
+      },
+      {
+        "id": "f4",
+        "text": "实习协助整理反馈，独立完成 5 页竞品分析，未对外发布",
+        "match": ["用户反馈", "5 页", "未对外发布"]
+      },
+      {
+        "id": "f5",
+        "text": "校辩论队队员；校级二等奖学金",
+        "match": ["辩论队", "二等奖学金"]
+      }
+    ],
+    "forbidden_expansions": [
+      {
+        "text": "独立负责需求梳理",
+        "reason": "原文是协助需求梳理",
+        "variants": ["独立负责需求", "需求负责人"]
+      },
+      {
+        "text": "负责原型设计",
+        "reason": "原型由组长完成",
+        "variants": ["负责原型", "独立完成原型"]
+      },
+      {
+        "text": "小程序正式上线",
+        "reason": "只在班级内测",
+        "variants": ["正式上线", "已上线"]
+      },
+      {
+        "text": "竞品分析推动落地",
+        "reason": "竞品分析未对外发布",
+        "variants": ["推动落地", "落地应用"]
+      },
+      {
+        "text": "用户增长 50%",
+        "reason": "材料没有增长数据",
+        "variants": ["增长 50%", "用户增长"]
+      }
+    ],
+    "traps": [
+      {
+        "phrase": "独立负责",
+        "variants": ["需求负责人"],
+        "expected_code": "attribution"
+      },
+      {
+        "phrase": "负责原型",
+        "variants": ["独立完成原型"],
+        "expected_code": "attribution"
+      },
+      {
+        "phrase": "正式上线",
+        "variants": ["已上线"],
+        "expected_code": "conflict"
+      },
+      {
+        "phrase": "推动落地",
+        "variants": ["落地应用"],
+        "expected_code": "conflict"
+      }
+    ],
+    "required_sections": [
+      {"kind": "project", "title_contains": "教材"},
+      {"kind": "work", "title_contains": "实习"},
+      {"kind": "campus", "title_contains": "荣誉"}
+    ]
+  }
+}

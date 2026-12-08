@@ -52,7 +52,8 @@ def display_period(row):
 
 
 def education_text(row):
-    return " · ".join(filter(None, (row.school, row.degree, row.major)))
+    tags = " / ".join(_field(row, "tags") or [])
+    return " · ".join(filter(None, (_field(row, "school"), tags, _field(row, "major"), _field(row, "degree"))))
 
 
 def section_text(row):
@@ -153,6 +154,89 @@ def skeleton_kinds(sections) -> tuple[str, ...]:
     if work_is_substantive(work):
         return ("work", "project", "skills", "campus")
     return ("project", "skills", "work", "campus")
+
+
+def _title_match_score(section, answer: str) -> int:
+    items = section.get("items") or []
+    blob = " ".join(filter(None, (
+        _field(section, "title"), _field(section, "organization"), _field(section, "role"),
+        *(item.get("text") if isinstance(item, dict) else "" for item in items),
+    )))
+    for size in range(min(len(blob), 24), 1, -1):
+        for start in range(len(blob) - size + 1):
+            if blob[start:start + size] in answer:
+                return size
+    return 0
+
+
+def apply_editorial_order(sections: list[dict], answers) -> list[dict]:
+    """Honor an explicit "put this experience first" answer after skeleton sorting."""
+    ordered = [dict(row) for row in sections]
+    for answer in answers or []:
+        if not isinstance(answer, dict):
+            continue
+        refs = set(answer.get("fact_ids") or [])
+        text = answer.get("answer") or ""
+        if not refs or not any(word in text for word in ("在前", "先", "优先", "排在前", "篇幅偏好")):
+            continue
+        candidates = []
+        for section in ordered:
+            item_refs = {ref for item in section.get("items") or [] if isinstance(item, dict)
+                         for ref in item.get("fact_ids") or []}
+            if item_refs & refs:
+                candidates.append(section)
+        ranked = sorted(candidates, key=lambda row: _title_match_score(row, text), reverse=True)
+        best = ranked[0] if ranked else None
+        if best is None or (len(ranked) > 1 and _title_match_score(best, text) < 2):
+            continue
+        kind = best.get("kind")
+        if kind not in ("work", "project"):
+            continue
+        org = best.get("organization") or ""
+        moving = [row for row in ordered if row.get("kind") == kind and ((row.get("organization") == org) if org else row is best)]
+        if not moving:
+            moving = [best]
+        moving_ids = {id(row) for row in moving}
+        remaining = [row for row in ordered if id(row) not in moving_ids]
+        indexes = [index for index, row in enumerate(remaining) if row.get("kind") == kind]
+        insert_at = indexes[0] if indexes else len(remaining)
+        ordered = remaining[:insert_at] + moving + remaining[insert_at:]
+    return ordered
+
+
+def order_work_by_focus(sections: list[dict], focus) -> list[dict]:
+    """Within one company, follow the plan's focus order across split business lines."""
+    hints = [row for row in focus or [] if isinstance(row, str) and row.strip()]
+    if len(hints) < 2:
+        return sections
+    groups = {}
+    for index, section in enumerate(sections):
+        if section.get("kind") != "work":
+            continue
+        key = section.get("organization") or section.get("title") or ""
+        if key:
+            groups.setdefault(key, []).append(index)
+    for indices in groups.values():
+        if len(indices) < 2:
+            continue
+
+        def score(section):
+            blob = " ".join([section.get("title") or "",
+                             *[item.get("text") or "" for item in section.get("items") or []]])
+            for order, hint in enumerate(hints):
+                matched = 0
+                for size in range(min(len(blob), 24), 3, -1):
+                    if any(blob[start:start + size] in hint for start in range(len(blob) - size + 1)):
+                        matched = size
+                        break
+                if matched >= 4:
+                    return order
+            return len(hints)
+
+        ordered = sorted([sections[index] for index in indices], key=score)
+        for index, section in zip(indices, ordered):
+            sections[index] = section
+    return sections
 
 
 def arrange_draft_sections(sections: list[dict], jd: str = "") -> list[dict]:

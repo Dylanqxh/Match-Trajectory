@@ -9,10 +9,20 @@ def test_resume_intake_keeps_education_periods_from_pdf_text():
 
     assert parsed["education"] == [
         {"id": "edu-file-1", "school": "中央民族大学", "degree": "硕士", "major": "计算机技术",
-         "start_date": "2023-09", "end_date": "2026-07"},
+         "tags": ["985"], "start_date": "2023-09", "end_date": "2026-07"},
         {"id": "edu-file-2", "school": "武汉工程大学", "degree": "本科", "major": "软件工程",
-         "start_date": "2019-09", "end_date": "2023-07"},
+         "tags": [], "start_date": "2019-09", "end_date": "2023-07"},
     ]
+
+
+def test_school_tags_do_not_replace_the_major():
+    from app.intake import parse_material
+
+    parsed = parse_material("华南理工大学｜985 / 双一流｜控制科学与工程｜硕士研究生，2024.09 - 2027.06")
+    assert parsed["education"] == [{
+        "id": "edu-file-1", "school": "华南理工大学", "degree": "硕士", "major": "控制科学与工程",
+        "tags": ["985", "双一流"], "start_date": "2024-09", "end_date": "2027-06",
+    }]
 
 
 def test_resume_intake_reads_a_standalone_name_from_the_top_of_uploaded_resume():

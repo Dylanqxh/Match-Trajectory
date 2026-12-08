@@ -30,7 +30,11 @@ def _kept_audit_issues(job, draft):
 
 def prepare_draft(job, output):
     from app.model_client import ModelOutputError, safe_validation_fields
-    from app.resume_layout import arrange_draft_sections
+    from app.resume_layout import (
+        apply_editorial_order,
+        arrange_draft_sections,
+        order_work_by_focus,
+    )
 
     payload = output.model_dump()
     if job['input'].get('education'):
@@ -39,9 +43,19 @@ def prepare_draft(job, output):
     from app.gates import polish_draft
 
     payload = polish_draft(payload, job)
-    payload['sections'] = arrange_draft_sections(payload.get('sections') or [], job['input'].get('jd') or '')
-    from app.skill import repair_period_citations
+    payload['sections'] = apply_editorial_order(
+        arrange_draft_sections(payload.get('sections') or [], job['input'].get('jd') or ''),
+        job.get('answer_context') or [],
+    )
+    payload['sections'] = order_work_by_focus(payload['sections'], (job.get('plan') or {}).get('focus') or [])
+    from app.skill import (
+        repair_heading_citations,
+        repair_open_periods,
+        repair_period_citations,
+    )
 
+    payload = repair_heading_citations(payload, job.get('evidence') or [])
+    payload = repair_open_periods(payload, job.get('evidence') or [])
     payload = repair_period_citations(payload, job.get('evidence') or [])
     try:
         return Draft.model_validate(payload)

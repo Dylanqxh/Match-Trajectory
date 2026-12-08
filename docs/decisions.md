@@ -42,6 +42,7 @@
 | D-003 | 2026-12-08 | proposed | 削减整篇审阅的职责，只判岗位适配与易读性 |
 | D-004 | 2026-12-08 | confirmed | 正式导出拦截未处理强阻断，草稿放行 |
 | D-005 | 2026-12-08 | confirmed | 审阅问题分强阻断/提示/建议三级，建议不再自动触发修正 |
+| D-006 | 2026-12-08 | confirmed | 教育标签、排序选择、至今、长条目与标题引用在成稿链路中修复 |
 
 ## 未决问题
 
@@ -149,6 +150,26 @@
 - 依赖：D-004
 - 结果：confirmed（工程验证，2026-12-08）：上述测试通过。真实用户对"强阻断/提示/建议"文案的理解和采纳率尚未验证；若误判率高，下一轮按类型调整分级。
 - 代码：`app/generation_models.py:Issue`、`app/skill.py:validate_quality`、`app/gates.py:gate_warnings`、`app/writing_quality.py:quality_issues`、`app/phases.py:transition`、`app/supervisor.py:eligible_issues`、`web/src/api.ts`、`web/src/reviewIssues.tsx`
+
+## D-006 教育标签、排序选择、至今、长条目与标题引用
+
+- 状态：confirmed
+- 日期：2026-12-08
+- 触发：一份真实算法简历生成后出现五类可见问题：教育专业被“双一流”占用；用户明确选择某个项目在前，成稿却把另一个项目排前；原文写明“至今”的项目被留空；同一公司的两条业务线合并成一组长 bullet，单条超过 110 字；项目标题里的团队名次（如 3/20）因证据切片落在另一段引用中，被程序误判为 blocking。
+- 决定：
+  1. `Education` 新增 `tags`；上传解析把 985/211/双一流 放进 tags，专业选择排除标签和“研究生”等噪声，不再让标签占专业字段。
+  2. `apply_editorial_order` 按 plan 的“哪项在前”回答移动整个公司/项目组；`order_work_by_focus` 在同一公司内按 plan focus 排列拆分后的业务线。
+  3. `repair_open_periods` 只在引用原文明确写“至今”时补 `end_date`。
+  4. `polish_draft` 对超过 110 字且含分号的 work/project 条目拆成两条，保留 fact_ids 和 highlights；论文/引用行豁免；长条目和过长技能行改为 warning，触发一次有界修订。
+  5. `repair_heading_citations` 只在标题证据属于该 section、且条目缺失的数字全部出现在标题行时，补上标题证据引用。
+- 假设：重新生成后，教育专业与标签正确，项目顺序符合用户选择，明确“至今”的经历保留，长条目变短，标题数字不再误阻断；不新增无依据事实。
+- 代价与风险：tags 改变内容哈希，但空 tags 被排除，旧版本哈希不变；拆分可能改变条目数量和 ID；标题引用修复只补同 section 已引用的标题证据，不跨项目补证据。Skill 规则仍需模型遵守，host 只能修复可确定的部分。
+- 怎么验证：
+  1. `tests/test_intake.py::test_school_tags_do_not_replace_the_major`；`tests/test_editorial_layout.py` 的 5 个测试覆盖 tags、排序、至今、拆分、focus 排序。
+  2. `tests/test_workflow.py::test_long_draft_triggers_a_bounded_revision`；后端 424 passed（2 个 PDF 测试因沙箱 Playwright `EPERM` 失败），前端 54 passed、typecheck/build/ruff 通过。
+  3. 真实 DeepSeek 重跑同一份上传材料：模型输出已按业务线拆成两个 work section；用当前 host 代码重放同一 draft 后，教育专业/标签正确，用户选择的项目在前，项目保留“至今”，Soccer 标题引用补齐，`validate_draft` 无 blocking。材料与输出只留在本地 `.tmp-test/realgen/`，未提交。
+- 依赖：D-005
+- 代码：`app/models.py:Education`、`app/intake.py:_education_from_line`、`app/resume_layout.py:education_text/apply_editorial_order/order_work_by_focus`、`app/skill.py:repair_heading_citations/repair_open_periods/validate_quality`、`app/gates.py:polish_draft/_split_long_item`、`app/phases.py:prepare_draft`、`skills/resume-writing/SKILL.md`、`references/editorial.md`、`references/roles/algorithm.md`
 
 ---
 

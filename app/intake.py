@@ -18,6 +18,12 @@ PHONE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
 LABEL = re.compile(r"^(姓名|名字|联系方式|电话|邮箱|手机|目标岗位|求职意向|应聘岗位|意向岗位|学校|岗位|职位)[:：]\s*(.*)$")
 SCHOOL = re.compile(r"[\u4e00-\u9fffA-Za-z0-9·]{2,30}?(?:大学|学院)")
 DEGREE = re.compile(r"博士|硕士|本科|专科")
+SCHOOL_TAG = re.compile(r"985|211|双一流|C9|QS\s*(?:前)?\s*\d+")
+EDUCATION_NOISE = {"研究生", "学历", "学位", "全日制", "非全日制", "在读"}
+MAJOR_HINTS = ("工程", "科学", "技术", "管理", "经济", "金融", "数学", "物理", "化学", "计算机",
+               "软件", "电子", "通信", "自动化", "统计", "生物", "医学", "法学", "文学", "新闻",
+               "会计", "财务", "市场", "设计", "艺术", "教育", "心理", "环境", "材料", "机械",
+               "土木", "建筑", "英语", "日语", "汉语言")
 PERIOD = re.compile(
     r"((?:19|20|21)\d{2})(?:[.\-/年](\d{1,2})月?)?\s*[—–~到至\-]+\s*"
     r"((?:19|20|21)\d{2})(?:[.\-/年](\d{1,2})月?)?"
@@ -53,7 +59,7 @@ def parse_material(text: str, *, purpose: str = "resume") -> dict:
         if row and len(education) < 3:
             education.append(row)
     if not contact:
-        found = EMAIL.findall(text or "") + PHONE.findall(text or "")
+        found = PHONE.findall(text or "") + EMAIL.findall(text or "")
         contact = " ".join(dict.fromkeys(found))[:300]
     if not name:
         name = _standalone_name(text)
@@ -61,7 +67,8 @@ def parse_material(text: str, *, purpose: str = "resume") -> dict:
     for index, row in enumerate(education, start=1):
         if not (row.get("school") or row.get("degree") or row.get("major")):
             continue
-        rows.append({"id": f"edu-file-{index}", "school": row.get("school") or "", "degree": row.get("degree") or "", "major": row.get("major") or "",
+        rows.append({"id": f"edu-file-{index}", "school": row.get("school") or "", "degree": row.get("degree") or "",
+                     "major": row.get("major") or "", "tags": row.get("tags") or [],
                      "start_date": row.get("start_date") or "", "end_date": row.get("end_date") or ""})
     return {"name": name, "contact": contact, "target_role": role, "education": rows, "jd": "", "source_text": (text or "").strip()}
 
@@ -114,12 +121,16 @@ def _education_from_line(line: str) -> dict | None:
     period = PERIOD.search(line or "")
     rest = line.replace(school.group(0), " ", 1).replace(degree.group(0), " ", 1)
     rest = re.sub(r"(?:19|20|21)\d{2}(?:[.\-/年]\d{1,2}月?)?", " ", rest)
-    tokens = [token for token in re.findall(r"[\u4e00-\u9fffA-Za-z]{2,}", rest) if token not in {"教育", "背景", "经历", "学历", "专业", "在读"}]
-    major = next((token for token in tokens if token not in school.group(0)), "")
+    tags = list(dict.fromkeys(match.group(0).replace(" ", "") for match in SCHOOL_TAG.finditer(rest)))
+    tokens = [token for token in re.findall(r"[一-鿿A-Za-z]{2,}", rest)
+              if token not in {"教育", "背景", "经历", "学历", "专业", *EDUCATION_NOISE}
+              and token not in school.group(0) and token not in tags]
+    major = next((token for token in tokens if any(hint in token for hint in MAJOR_HINTS)), tokens[0] if tokens else "")
+
     def normalized(year: str, month: str | None) -> str:
         return f"{year}-{int(month):02d}" if month else year
 
-    return {"school": school.group(0)[:120], "degree": degree.group(0)[:40], "major": major[:80],
+    return {"school": school.group(0)[:120], "degree": degree.group(0)[:40], "major": major[:80], "tags": tags[:4],
             "start_date": normalized(period.group(1), period.group(2)) if period else "",
             "end_date": normalized(period.group(3), period.group(4)) if period else ""}
 

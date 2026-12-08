@@ -559,6 +559,35 @@ def missing_team_sizes(text: str, source: str) -> list[str]:
     return missing
 
 
+def _citation_line(text: str) -> bool:
+    return bool(re.search(r"论文|arXiv|IEEE|技术报告|期刊|会议", text or ""))
+
+
+def _split_long_item(item: dict, section_kind: str) -> list[dict]:
+    """Split one overlong work/project bullet at its first semicolon, keeping citations."""
+    text = item.get("text") or ""
+    if section_kind not in ("work", "project") or len(text) <= 110 or _citation_line(text):
+        return [item]
+    parts = re.split(r"([；;])", text, maxsplit=1)
+    if len(parts) < 3:
+        return [item]
+    first, second = (parts[0] + parts[1]).strip(), parts[2].strip()
+    if len(first) < 20 or len(second) < 20:
+        return [item]
+    base = item.get("id") or "item"
+
+    def make(suffix: str, value: str) -> dict:
+        value = value.rstrip()
+        if value.endswith(("；", ";")):
+            value = value[:-1] + "。"
+        elif not value.endswith("。"):
+            value += "。"
+        return {**item, "id": base[:74] + suffix, "text": value,
+                "highlights": [phrase for phrase in item.get("highlights") or [] if phrase in value]}
+
+    return [make("_a", first), make("_b", second)]
+
+
 def polish_draft(payload: dict, job: dict) -> dict:
     """Drop copied negative clauses and weak skill lines, then mark skipped gaps.
 
@@ -589,7 +618,7 @@ def polish_draft(payload: dict, job: dict) -> dict:
             updated = dict(item)
             updated["text"] = text
             updated["highlights"] = [phrase for phrase in item.get("highlights") or [] if phrase and phrase in text]
-            items.append(updated)
+            items.extend(_split_long_item(updated, section.get("kind") or ""))
         if not items:
             continue
         updated_section = dict(section)

@@ -39,6 +39,21 @@ class Education(Period):
     school: str = Field(default="", max_length=120)
     degree: str = Field(default="", max_length=40)
     major: str = Field(default="", max_length=80)
+    tags: list[str] = Field(default_factory=list, max_length=4)
+
+    @field_validator("tags")
+    @classmethod
+    def valid_tags(cls, value):
+        cleaned = []
+        for tag in value:
+            if not isinstance(tag, str):
+                raise TypeError("院校标签必须是文本")
+            text = tag.strip()
+            if not text or len(text) > 20:
+                raise ValueError("院校标签每项不超过20字")
+            if text not in cleaned:
+                cleaned.append(text)
+        return cleaned
 
     @model_validator(mode="after")
     def meaningful_education(self):
@@ -125,6 +140,9 @@ def resume_hash(content: ResumeContent) -> str:
     value = content.model_dump()
     if not value["education"]:
         value.pop("education")
+    for row in value.get("education") or []:
+        if not row.get("tags"):
+            row.pop("tags", None)
     for key in ("location", "profile_note"):
         if not value.get(key):
             value.pop(key, None)

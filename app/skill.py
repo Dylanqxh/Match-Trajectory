@@ -301,6 +301,57 @@ def _same_experience(blob: str, evidence_text: str) -> bool:
     return False
 
 
+_OPEN_PERIOD = re.compile(
+    r"((?:19|20|21)\d{2})(?:[.\-/年](\d{1,2})月?)?\s*[—–~到至\-]+\s*至今"
+)
+
+
+def repair_heading_citations(payload: dict, evidence: list) -> dict:
+    """Attach the heading evidence when an item uses numbers written in that heading."""
+    from app.gates import metric_tokens
+
+    sources = {row.get("id"): row.get("text") or "" for row in evidence if isinstance(row, dict)}
+    for section in payload.get("sections") or []:
+        title = section.get("title") or ""
+        refs = section.get("fact_ids") or []
+        if not title or not refs:
+            continue
+        heading_ref = next((ref for ref in refs if title in sources.get(ref, "")), "")
+        if not heading_ref:
+            continue
+        line = next((row for row in sources[heading_ref].splitlines() if title in row), "")
+        heading_numbers = set(metric_tokens(line))
+        if not heading_numbers:
+            continue
+        for item in section.get("items") or []:
+            text = item.get("text") or ""
+            cited = "\n".join(sources.get(ref, "") for ref in item.get("fact_ids") or [])
+            missing = [number for number in metric_tokens(text)
+                       if not re.search(rf"(?<!\d){re.escape(number)}(?!\d)", cited)]
+            if missing and all(number in heading_numbers for number in missing):
+                item_refs = item.setdefault("fact_ids", [])
+                if heading_ref not in item_refs:
+                    item_refs.append(heading_ref)
+    return payload
+
+
+def repair_open_periods(payload: dict, evidence: list) -> dict:
+    """Fill an empty end date with 至今 only when the cited source says so."""
+    sources = {row.get("id"): row.get("text") or "" for row in evidence if isinstance(row, dict)}
+    for section in payload.get("sections") or []:
+        if not isinstance(section, dict) or not section.get("start_date") or section.get("end_date"):
+            continue
+        refs = section.get("fact_ids") or [ref for item in section.get("items") or [] for ref in item.get("fact_ids") or []]
+        cited = normalize_source_dates("\n".join(sources.get(ref, "") for ref in refs))
+        for match in _OPEN_PERIOD.finditer(cited):
+            year, month = match.group(1), match.group(2)
+            start = f"{year}-{int(month):02d}" if month else year
+            if start == section["start_date"]:
+                section["end_date"] = "至今"
+                break
+    return payload
+
+
 def repair_period_citations(payload: dict, evidence: list) -> dict:
     """Attach a missing period citation only when one evidence row clearly belongs to that experience."""
     try:
@@ -317,8 +368,8 @@ def validate_quality(draft: Draft) -> list[Issue]:
     """Editorial warnings; never use length alone as evidence of false facts."""
     issues = []
 
-    def warn(item_id, message, action="revise"):
-        issues.append(Issue(item_id=item_id, severity="suggestion", code="quality", message=message, repair_action=action))
+    def warn(item_id, message, action="revise", severity="suggestion"):
+        issues.append(Issue(item_id=item_id, severity=severity, code="quality", message=message, repair_action=action))
 
     if draft.summary and len(draft.summary.text) > 100:
         warn("__summary", "简介偏长，请压缩为1—2句，仅保留目标相关的背景与证据，删除求职意愿和自我评价。")
@@ -331,8 +382,12 @@ def validate_quality(draft: Draft) -> list[Issue]:
                 warn(section.id, "单段经历条目偏多，请合并重复内容，优先保留2—4项核心贡献。")
         seen = set()
         for item in section.items:
-            if len(item.text) > 110:
-                warn(item.id, "单条信息偏长，请压缩为一个主要贡献；保留动作、方法与交付，删除背景复述。")
+            if len(item.text) > 110 and not re.search(r"论文|arXiv|IEEE|技术报告|期刊|会议", item.text):
+                warn(item.id, "单条信息偏长，请压缩为一个主要贡献；保留动作、方法与交付，删除背景复述。",
+                     severity="warning")
+            if section.kind == "skills" and len(item.text) > 60:
+                warn(item.id, "技能分组偏长，请压成一行工具清单，不要复述工作条目里的完整方法链。",
+                     severity="warning")
             normalized = re.sub(r"\s|[，。；、]", "", item.text)
             if normalized in seen:
                 warn(item.id, "内容重复，请删除重复条目或改为另一项有依据的贡献。")

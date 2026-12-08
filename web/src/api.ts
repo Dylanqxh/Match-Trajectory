@@ -1,5 +1,5 @@
 export interface Period { start_date?: string; end_date?: string }
-export interface Education extends Period { id: string; school: string; degree: string; major: string }
+export interface Education extends Period { id: string; school: string; degree: string; major: string; tags?: string[] }
 export interface Item { id: string; text: string; highlights?: string[] }
 export interface Section extends Period { id: string; title: string; kind?: string; organization?: string; role?: string; items: Item[] }
 export interface Content { name: string; target_role: string; contact: string; location?: string; profile_note?: string; summary: string; education: Education[]; sections: Section[] }
